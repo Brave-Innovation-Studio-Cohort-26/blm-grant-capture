@@ -15,6 +15,7 @@ PGPORT      ?= 5432
 LOCAL_DB    ?= blm_grant_capture_local
 MIGRATION   := db/migrations/001_grants_capture.sql
 VERIFY      := db/verify.sql
+SMOKE       := db/test_schema.sql
 TUNNEL      := scripts/with-railway-tunnel.sh
 
 # `make db-verify` checks local; `make db-verify TARGET=railway` checks Railway.
@@ -22,7 +23,7 @@ TARGET      ?= local
 
 LOCAL_PSQL  := $(PSQL) -h $(PGHOST) -p $(PGPORT) -d $(LOCAL_DB) -v ON_ERROR_STOP=1
 
-.PHONY: help db-up db-down db-reset db-load-local db-load-railway db-verify
+.PHONY: help db-up db-down db-reset db-load-local db-load-railway db-verify db-test
 
 help:
 	@echo "db-up             create the local scratch database ($(LOCAL_DB))"
@@ -31,6 +32,7 @@ help:
 	@echo "db-load-local     apply $(MIGRATION) to the local database"
 	@echo "db-load-railway   apply $(MIGRATION) to Railway over an SSH tunnel"
 	@echo "db-verify         run $(VERIFY) against local (TARGET=railway for Railway)"
+	@echo "db-test           run $(SMOKE) against local (rolled back, leaves no data)"
 
 db-up:
 	@if $(PSQL) -h $(PGHOST) -p $(PGPORT) -d postgres -tAc \
@@ -62,3 +64,7 @@ ifeq ($(TARGET),railway)
 else
 	@$(LOCAL_PSQL) -f $(VERIFY)
 endif
+
+# Local only: the smoke test rolls back, but there is no reason to write to prod.
+db-test:
+	@$(LOCAL_PSQL) -f $(SMOKE)

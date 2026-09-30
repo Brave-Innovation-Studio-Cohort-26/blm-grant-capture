@@ -33,13 +33,31 @@ TUNNEL_PID=""
 # that `railway connect` prints, so it stays in $TMPDIR and is removed on exit.
 TUNNEL_LOG="$(mktemp -t blm_tunnel)"
 
+# Print every descendant of a PID, deepest first.
+descendants() {
+    local child
+    for child in $(pgrep -P "$1" 2>/dev/null); do
+        descendants "$child"
+        echo "$child"
+    done
+}
+
 cleanup() {
     local rc=$?
-    # Kill the ssh child first -- `railway` does not always reap it, and an
-    # orphaned ssh keeps the forwarded port open after the parent is gone.
+    # When the CLI is installed via npm, `railway` is a node shim: $TUNNEL_PID
+    # is node, the real CLI is its child, and ssh is a grandchild. Killing only
+    # direct children orphans the ssh, which then holds the forwarded port open
+    # indefinitely. So collect the whole tree before killing any of it (once a
+    # parent dies its children reparent to PID 1 and can't be found this way).
     if [[ -n "$TUNNEL_PID" ]]; then
-        pkill -P "$TUNNEL_PID" 2>/dev/null || true
-        kill "$TUNNEL_PID" 2>/dev/null || true
+        local pids
+        pids="$(descendants "$TUNNEL_PID") $TUNNEL_PID"
+        # shellcheck disable=SC2086
+        kill $pids 2>/dev/null || true
+    fi
+    # Backstop: anything still forwarding this run's port is ours.
+    if [[ -n "${PORT:-}" ]]; then
+        pkill -f -- "-L 127.0.0.1:${PORT:-}:" 2>/dev/null || true
     fi
     rm -f "$TUNNEL_LOG"
     return $rc

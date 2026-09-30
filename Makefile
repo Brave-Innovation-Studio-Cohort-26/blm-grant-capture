@@ -17,13 +17,14 @@ MIGRATION   := db/migrations/001_grants_capture.sql
 VERIFY      := db/verify.sql
 SMOKE       := db/test_schema.sql
 TUNNEL      := scripts/with-railway-tunnel.sh
+TUNNEL_PORT ?= 55432
 
 # `make db-verify` checks local; `make db-verify TARGET=railway` checks Railway.
 TARGET      ?= local
 
 LOCAL_PSQL  := $(PSQL) -h $(PGHOST) -p $(PGPORT) -d $(LOCAL_DB) -v ON_ERROR_STOP=1
 
-.PHONY: help db-up db-down db-reset db-load-local db-load-railway db-verify db-test
+.PHONY: help db-up db-down db-reset db-load-local db-load-railway db-verify db-test tunnel
 
 help:
 	@echo "db-up             create the local scratch database ($(LOCAL_DB))"
@@ -33,6 +34,7 @@ help:
 	@echo "db-load-railway   apply $(MIGRATION) to Railway over an SSH tunnel"
 	@echo "db-verify         run $(VERIFY) against local (TARGET=railway for Railway)"
 	@echo "db-test           run $(SMOKE) against local (rolled back, leaves no data)"
+	@echo "tunnel            hold an SSH tunnel to Railway open on 127.0.0.1:$(TUNNEL_PORT) (Ctrl+C to close)"
 
 db-up:
 	@if $(PSQL) -h $(PGHOST) -p $(PGPORT) -d postgres -tAc \
@@ -68,3 +70,9 @@ endif
 # Local only: the smoke test rolls back, but there is no reason to write to prod.
 db-test:
 	@$(LOCAL_PSQL) -f $(SMOKE)
+
+# Foreground SSH tunnel for GUI clients (DBeaver etc.). Fixed port so saved
+# connections keep working; see docs/dbeaver.md. Railway prints the connection
+# URL, password included, to this terminal only.
+tunnel:
+	railway connect Postgres --tunnel-only --port $(TUNNEL_PORT)

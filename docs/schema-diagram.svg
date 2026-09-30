@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 680" width="1220" height="680" role="img" aria-label="Diagram of the 11 tables in the grants schema and how they link">
+  <title>Brave Like Me grant capture: grants schema</title>
+  <style>
+    .bg { fill: #FFFFFF; }
+    .h1 { font: 600 22px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #15202B; }
+    .sub { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #5A6875; }
+    .lane { font: 600 12px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; letter-spacing: 0.1em; fill: #5A6875; }
+    .box { fill: #FFFFFF; stroke: #15202B; stroke-width: 1.5; }
+    .core { fill: #DCEDEC; stroke: #0E6468; }
+    .eval { fill: #E3E6F4; stroke: #4B5A9C; }
+    .t { font: 500 15px ui-monospace, "SF Mono", Menlo, Consolas, monospace; fill: #15202B; }
+    .d { font: 12.5px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #5A6875; }
+    .edge { stroke: #5A6875; stroke-width: 1.6; fill: none; }
+    .opt { stroke-dasharray: 6 5; }
+    .el { font: 11px ui-monospace, "SF Mono", Menlo, Consolas, monospace; fill: #5A6875; }
+    .qc { fill: #9A5B00; }
+    .qt { font: 600 11px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #FFFFFF; }
+    .lg { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #5A6875; }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5A6875"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1220" height="680"/>
+
+  <text class="h1" x="20" y="36">grants schema: how a grant alert becomes a scored opportunity</text>
+  <text class="sub" x="20" y="58">Brave Like Me · Autonomous Grant Capture · source: db/migrations/001_grants_capture.sql</text>
+
+  <g transform="translate(0,80)">
+    <text class="lane" x="20" y="24">REFERENCE DATA</text>
+    <text class="lane" x="20" y="174">MAIN FLOW</text>
+    <text class="lane" x="20" y="384">ACCURACY CHECKS</text>
+
+    <path class="edge" d="M540,72 L658,72" marker-end="url(#ah)"/>
+    <text class="el" x="546" y="62">funder_id</text>
+    <path class="edge opt" d="M770,104 L770,192" marker-end="url(#ah)"/>
+    <text class="el" x="778" y="152">funder_id</text>
+    <path class="edge" d="M1090,104 L1090,192" marker-end="url(#ah)"/>
+    <text class="el" x="1098" y="152">profile_version</text>
+    <path class="edge" d="M240,230 L338,230" marker-end="url(#ah)"/>
+    <text class="el" x="246" y="220">message_id</text>
+    <path class="edge opt" d="M540,230 L658,230" marker-end="url(#ah)"/>
+    <text class="el" x="546" y="220">opportunity_id</text>
+    <path class="edge" d="M880,230 L978,230" marker-end="url(#ah)"/>
+    <text class="el" x="886" y="220">opportunity_id</text>
+    <path class="edge" d="M190,406 L190,268" marker-end="url(#ah)"/>
+    <text class="el" x="198" y="341">message_id</text>
+    <path class="edge" d="M240,442 L338,442" marker-end="url(#ah)"/>
+    <text class="el" x="246" y="432">message_id</text>
+    <path class="edge" d="M880,442 L978,442" marker-end="url(#ah)"/>
+    <text class="el" x="886" y="432">eval_run_id</text>
+    <rect class="box" x="340" y="40" width="200" height="64" rx="8"/>
+    <text class="t" x="356" y="67">funder_aliases</text><text class="d" x="356" y="88">Other names for a funder</text>
+    <rect class="box" x="660" y="40" width="220" height="64" rx="8"/>
+    <text class="t" x="676" y="67">funders</text><text class="d" x="676" y="88">One row per real funder</text>
+    <rect class="box" x="980" y="40" width="220" height="64" rx="8"/>
+    <text class="t" x="996" y="67">match_profile</text><text class="d" x="996" y="88">What “a fit” means, versioned</text>
+    <rect class="box core" x="20" y="194" width="220" height="72" rx="8"/>
+    <text class="t" x="36" y="223">ingested_messages</text><text class="d" x="36" y="245">Each alert email, never edited</text>
+    <rect class="box core" x="340" y="194" width="200" height="72" rx="8"/>
+    <text class="t" x="356" y="223">sightings</text><text class="d" x="356" y="245">One grant seen in one email</text>
+    <rect class="box core" x="660" y="194" width="220" height="72" rx="8"/>
+    <text class="t" x="676" y="223">opportunities</text><text class="d" x="676" y="245">The merged, canonical grant</text>
+    <rect class="box core" x="980" y="194" width="220" height="72" rx="8"/>
+    <text class="t" x="996" y="223">fit_scores</text><text class="d" x="996" y="245">Pass/fail gate + 0–100 score</text>
+    <rect class="box eval" x="20" y="406" width="220" height="72" rx="8"/>
+    <text class="t" x="36" y="435">golden_messages</text><text class="d" x="36" y="457">Emails a person has labelled</text>
+    <rect class="box eval" x="340" y="406" width="200" height="72" rx="8"/>
+    <text class="t" x="356" y="435">golden_extractions</text><text class="d" x="356" y="457">The right answers, per grant</text>
+    <rect class="box eval" x="660" y="406" width="220" height="72" rx="8"/>
+    <text class="t" x="676" y="435">eval_runs</text><text class="d" x="676" y="457">One scoring run of the model</text>
+    <rect class="box eval" x="980" y="406" width="220" height="72" rx="8"/>
+    <text class="t" x="996" y="435">eval_field_errors</text><text class="d" x="996" y="457">Each field the model got wrong</text>
+    <circle class="qc" cx="1200" cy="194" r="11"/><text class="qt" x="1200" y="198" text-anchor="middle">1</text>
+    <circle class="qc" cx="880" cy="194" r="11"/><text class="qt" x="880" y="198" text-anchor="middle">2</text>
+    <circle class="qc" cx="1200" cy="40" r="11"/><text class="qt" x="1200" y="44" text-anchor="middle">2</text>
+    <circle class="qc" cx="540" cy="194" r="11"/><text class="qt" x="540" y="198" text-anchor="middle">3</text>
+    <circle class="qc" cx="540" cy="406" r="11"/><text class="qt" x="540" y="410" text-anchor="middle">3</text>
+    <circle class="qc" cx="1200" cy="406" r="11"/><text class="qt" x="1200" y="410" text-anchor="middle">3</text>
+    <circle class="qc" cx="540" cy="40" r="11"/><text class="qt" x="540" y="44" text-anchor="middle">6</text>
+    <circle class="qc" cx="240" cy="194" r="11"/><text class="qt" x="240" y="198" text-anchor="middle">7</text>
+  </g>
+
+  <!-- legend -->
+  <g transform="translate(20,600)">
+    <line class="edge" x1="0" y1="0" x2="28" y2="0"/><text class="lg" x="36" y="4">Required link</text>
+    <line class="edge opt" x1="140" y1="0" x2="168" y2="0"/><text class="lg" x="176" y="4">Optional link (can be empty)</text>
+    <text class="lg" x="390" y="4">Arrow label = the column that makes the link</text>
+    <circle class="qc" cx="706" cy="0" r="8"/><text class="lg" x="720" y="4">Open design question (see docs/schema-map.html)</text>
+    <text class="lg" x="0" y="32">Q1 duplicate fit scores · Q2 hard exclusions not checkable · Q3 eval can’t align with sightings · Q4 one deadline per grant</text>
+    <text class="lg" x="0" y="52">Q5 updated_at never changes · Q6 alias shared by two funders · Q7 email must be in S3 before it’s recorded</text>
+  </g>
+</svg>

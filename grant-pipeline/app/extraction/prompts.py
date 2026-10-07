@@ -1,0 +1,1 @@
+""" Stores the prompt given to Gemini. """

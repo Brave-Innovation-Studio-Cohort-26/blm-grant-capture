@@ -1,3 +1,5 @@
 .env
 .vscode/settings.json
 *.pem
+credentials.json
+

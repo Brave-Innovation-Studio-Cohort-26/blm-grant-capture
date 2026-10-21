@@ -2,4 +2,5 @@
 .vscode/settings.json
 *.pem
 credentials.json
+token.json
 

@@ -8,38 +8,18 @@ HTML body
 Attachment information
  """
 
-import os,re,base64
-from google.auth.transport.requests import Request
-from google.oauth2.credentials import Credentials
-from google_auth_oauthlib.flow import InstalledAppFlow
-from googleapiclient.discovery import build
-
-SCOPES = ['https://www.googleapis.com/auth/gmail.readonly']
-
-def get_service():
-    creds = None
-    if os.path.exists("token.json"):
-        creds = Credentials.from_authorized_user_file("token.json", SCOPES)
-    if not creds or not creds.valid:
-        if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
-        else:
-            flow = InstalledAppFlow.from_client_secrets_file("credentials.json", SCOPES)
-            creds = flow.run_local_server(port=0)  # opens browser for consent
-        with open("token.json", "w") as f:
-            f.write(creds.to_json())
-    return build("gmail", "v1", credentials=creds)
+import re,base64
 
 
 def get_part(payload, mime):
+    """Depth-first search of the MIME tree for the first part of this type."""
     if payload.get("mimeType") == mime and payload.get("body", {}).get("data"):
         return payload.get("body", {}).get("data")
     for part in payload.get("parts", []):
         found = get_part(part, mime)
         if found:
             return found
-        else:
-            return " "
+    return None
 
 def clean(text):
     return text.replace("\xa0", " ").replace("\r\n", "\n")
@@ -112,7 +92,6 @@ def parse_opportunities(text):
 
 PARSERS = {"new funder alert!": parse_new_funder, "grantstation insider": parse_opportunities}
 
-# -- testing --
 def process_email(email):
     """Extracts the relevant information from the email."""
     payload = email.get("payload", {})
@@ -143,21 +122,3 @@ def process_email(email):
         "html_body": clean(html_body),
         "parsed_data": parsed_data
     }
-
-
-def main():
-    service = get_service()
-    results = service.users().messages().list(userId="me", labelIds=["INBOX"], q = "label:opportunities", maxResults=5).execute()
-    messages = results.get("messages", [])
-
-    for msg in messages:
-        email = service.users().messages().get(userId="me", id=msg["id"]).execute()
-        processed_email = process_email(email)
-        print(processed_email)
-
-
-
-    
-
-
-        

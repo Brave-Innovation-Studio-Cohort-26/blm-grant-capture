@@ -29,8 +29,8 @@ run_pipeline
 
 Copy `grant-pipeline/.env.example` to `grant-pipeline/.env` (gitignored) and
 set `DATABASE_URL`. URL-encode special characters in the password. For the
-Supabase project setup and safe schema bootstrap, see
-[`docs/mvp-day1-database.md`](../docs/mvp-day1-database.md).
+safe Supabase schema bootstrap, see
+[`db/supabase_mvp_bootstrap.sql`](../db/supabase_mvp_bootstrap.sql).
 
 ## Run the dashboard API locally
 
@@ -46,12 +46,23 @@ The initial read-only endpoints are `GET /api/health`,
 `GET /api/opportunities`, and `GET /api/opportunities/{opportunity_id}`.
 Interactive API docs are available at `http://127.0.0.1:8000/docs`. Test
 `http://127.0.0.1:8000/api/health` first; it runs `SELECT 1` against the
-configured database. The API does not yet implement authentication, so keep it
-local and do not deploy or expose it publicly.
+configured database. Before starting, set `API_ACCESS_TOKEN` to a unique
+random value at least 32 characters long in the ignored `grant-pipeline/.env`.
+Generate one with:
+
+```powershell
+py -3 -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+The opportunities endpoints require this token as a bearer credential. The
+dashboard asks for it and stores it only in the current browser tab's
+`sessionStorage`. The health endpoint remains public and reports no database
+details. Keep the API local until deployed behind HTTPS with a secret token.
 
 For an isolated local Postgres instance instead of Supabase, start the
-Compose API with `docker compose up --build -d api`; it uses the Compose
-database, not `DATABASE_URL` from `.env`.
+Compose API with `docker compose --env-file grant-pipeline/.env up --build -d api`;
+it uses the Compose database, not `DATABASE_URL` from `grant-pipeline/.env`.
+That file must contain a strong `API_ACCESS_TOKEN`.
 
 Install test dependencies with `pip install -r requirements-dev.txt`, then run
 `pytest` from `grant-pipeline`.
@@ -72,10 +83,39 @@ requirements/documents. Without `?api=1`, it stays in its original demo mode.
 Only the opportunity list and details are live; the remaining dashboard
 metrics and application workflows are explicitly labeled demo data.
 
-The API CORS allow-list defaults to these local dashboard origins. Override
-with `CORS_ORIGINS` only for a trusted origin. The API is not authenticated
-yet: do not expose it to a public network or use this preview for real client
-data until access control has been added.
+Enter the same `API_ACCESS_TOKEN` in the dashboard prompt. The CORS allow-list
+defaults to the local dashboard origins; in deployment, set `CORS_ORIGINS` to
+the exact trusted HTTPS frontend origin(s), not `*`.
+
+## Private preview deployment checklist
+
+Follow [`docs/mvp-day5-client-review.md`](../docs/mvp-day5-client-review.md)
+for deployment configuration and the review walkthrough. The pipeline remains
+a six-hour cron service; do not change its start command. Create a **separate
+Railway web service** from this repository for the API:
+
+1. Set its root directory to `grant-pipeline` and Railway config file to
+   `railway.api.json`.
+2. Set `DATABASE_URL` to the Supabase project URL or Postgres URI, plus
+   `SUPABASE_DB_PASSWORD` and `SUPABASE_DB_USER=grants_app`.
+3. Generate a distinct random `API_ACCESS_TOKEN` of at least 32 characters
+   and set it as a Railway secret. Share it with the reviewer out-of-band.
+4. Set `CORS_ORIGINS` to the exact HTTPS origin that serves the dashboard.
+5. Confirm Railway terminates HTTPS, `/api/health` returns 200, and an
+   unauthenticated `GET /api/opportunities` returns 401 before sharing the
+   dashboard URL.
+6. Deploy a separate static dashboard service from the repository root using
+   `railway.web.json`. Open the web service domain with `?api=1&apiBase=` set to
+   the API origin, and re-check authenticated list/detail behavior.
+
+For a Vercel + Supabase deployment, including the API's serverless database
+pooling settings and migration of the Gmail/LLM worker and its object storage,
+see [`docs/railway-to-vercel-supabase-runbook.md`](../docs/railway-to-vercel-supabase-runbook.md).
+
+This is a single shared reviewer token, not individual accounts; anyone given
+the token can see all rows available to the API. Rotate it after the review.
+Do not put the Supabase password or API token in frontend source, query strings,
+committed files, or browser local storage.
 
 ## Gmail refresh token (one-off, on your machine)
 

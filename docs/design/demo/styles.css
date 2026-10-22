@@ -201,6 +201,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .api-filter select { min-height: 34px; border: 1px solid var(--color-line); border-radius: var(--radius-control); padding: 0 9px; background: var(--color-surface); color: var(--color-ink); }
 .api-list-state { padding: 18px var(--pad-card); color: var(--color-muted); font-size: 12px; }
 .api-list-state .btn { margin-left: 10px; }
+.api-signin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.api-signin label { color: var(--color-ink); font-size: 11px; }
+.api-signin input { width: min(340px, 100%); min-height: 38px; border: 1px solid var(--color-line); border-radius: var(--radius-control); padding: 8px 10px; background: var(--color-surface); color: var(--color-ink); }
+.api-signout { padding: 7px 10px; font-size: 10px; }
 .api-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px var(--pad-card); color: var(--color-muted); font: 11px var(--font-mono); }
 .api-pagination .btn { min-height: 32px; padding: 6px 10px; }
 .api-pagination .btn:disabled { opacity: .5; cursor: not-allowed; }

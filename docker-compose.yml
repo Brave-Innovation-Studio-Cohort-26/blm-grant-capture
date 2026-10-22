@@ -1,6 +1,6 @@
-# Local stack: a throwaway Postgres loaded with db/migrations, plus the pipeline.
+# Local stack: a throwaway Postgres loaded with db/migrations, plus API/pipeline.
 #
-#   docker compose up --build        build and run everything
+#   docker compose --env-file grant-pipeline/.env up --build
 #   docker compose run --rm pipeline run the pipeline once more
 #   docker compose down -v           stop and delete the database volume
 #
@@ -50,6 +50,8 @@ services:
     command: ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/blm_grant_capture
+      CORS_ORIGINS: http://127.0.0.1:8001,http://localhost:8001
+      API_ACCESS_TOKEN: ${API_ACCESS_TOKEN:?Set API_ACCESS_TOKEN in the Compose env file}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

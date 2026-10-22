@@ -11,6 +11,9 @@
   var apiTotal = 0;
   var apiLoading = false;
   var apiError = "";
+  var apiNeedsToken = false;
+  var apiTokenKey = "blm-grant-api-token";
+  var apiToken = apiMode ? sessionStorage.getItem(apiTokenKey) || "" : "";
   var apiRequestNumber = 0;
   var searchTimer;
   var stages = ["Planning", "Drafting", "Submitted", "Awarded", "Declined"];
@@ -248,6 +251,17 @@
       return;
     }
     if (apiError) {
+      if (apiNeedsToken) {
+        state.innerHTML = '<p>' + esc(apiError) + '</p><form id="api-signin" class="api-signin"><label for="api-access-token">Dashboard access token</label><input id="api-access-token" name="token" type="password" autocomplete="current-password" required><button class="btn btn-primary" type="submit">Sign in</button></form>';
+        $("#api-signin").addEventListener("submit", function (event) {
+          event.preventDefault();
+          apiToken = new FormData(event.currentTarget).get("token").trim();
+          sessionStorage.setItem(apiTokenKey, apiToken);
+          apiOffset = 0;
+          loadApiOpportunities();
+        });
+        return;
+      }
       state.innerHTML = '<span>' + esc(apiError) + '</span> <button class="btn btn-outline" id="api-retry" type="button">Retry</button>';
       $("#api-retry").addEventListener("click", loadApiOpportunities);
       return;
@@ -285,7 +299,20 @@
     var status = $("#api-status-filter").value;
     if (status) params.set("status", status);
     try {
-      var response = await fetch(apiBase + "/opportunities?" + params.toString(), { headers: { Accept: "application/json" } });
+      var headers = { Accept: "application/json" };
+      if (apiToken) headers.Authorization = "Bearer " + apiToken;
+      var response = await fetch(apiBase + "/opportunities?" + params.toString(), { headers: headers });
+      if (response.status === 401) {
+        apiNeedsToken = true;
+        apiError = apiToken ? "That access token was not accepted. Please try again." : "Sign in with the private preview access token.";
+        apiToken = "";
+        sessionStorage.removeItem(apiTokenKey);
+        opportunities = [];
+        apiTotal = 0;
+        $("#api-signout").hidden = true;
+        return;
+      }
+      if (response.status === 503) throw new Error("Private API access is not configured. Ask the administrator to set API_ACCESS_TOKEN.");
       if (!response.ok) throw new Error("The API returned HTTP " + response.status + ".");
       var payload = await response.json();
       if (!Array.isArray(payload.items) || typeof payload.total !== "number") {
@@ -303,6 +330,8 @@
         };
       });
       apiTotal = payload.total;
+      apiNeedsToken = false;
+      $("#api-signout").hidden = false;
     } catch (error) {
       if (requestNumber !== apiRequestNumber) return;
       apiError = error instanceof TypeError
@@ -328,7 +357,18 @@
     $("#detail-documents").replaceChildren();
     dialog.showModal();
     try {
-      var response = await fetch(apiBase + "/opportunities/" + encodeURIComponent(opportunityId), { headers: { Accept: "application/json" } });
+      var headers = { Accept: "application/json" };
+      if (apiToken) headers.Authorization = "Bearer " + apiToken;
+      var response = await fetch(apiBase + "/opportunities/" + encodeURIComponent(opportunityId), { headers: headers });
+      if (response.status === 401) {
+        sessionStorage.removeItem(apiTokenKey);
+        apiToken = "";
+        apiNeedsToken = true;
+        $("#api-signout").hidden = true;
+        dialog.close();
+        loadApiOpportunities();
+        return;
+      }
       if (!response.ok) throw new Error(response.status === 404 ? "This opportunity was not found." : "Could not load details (HTTP " + response.status + ").");
       var item = await response.json();
       $("#detail-title").textContent = item.title;
@@ -365,6 +405,7 @@
     $("#opps-title > span:first-child").textContent = "Grant opportunities";
     $("#opportunities-subtitle").textContent = "Live Supabase records · Search and filter opportunities, then open a record for details.";
     $("#api-status-filter-wrap").hidden = false;
+    $("#api-signout").hidden = !apiToken;
     $("#sort-opportunities").hidden = true;
     $("#add-opportunity").hidden = true;
     $("#opportunities-reasoning").hidden = true;
@@ -372,6 +413,8 @@
     $("#api-list-state").hidden = false;
     $("#api-pagination").hidden = false;
     $(".table").classList.add("is-api");
+    $(".data-note > p").textContent = "Opportunity list and details are live from Supabase. Other dashboard metrics remain illustrative demo data.";
+    $(".data-note .mono").textContent = "LIVE OPPORTUNITIES / DEMO ANALYTICS";
     $("#opps-head-row").innerHTML = "<th scope=\"col\">Grant / funder</th><th scope=\"col\">Apply by</th><th scope=\"col\">Award</th><th scope=\"col\">Review status</th><th scope=\"col\">Details</th>";
     $(".table").setAttribute("aria-label", "Live grant opportunities");
     $("#opps-rows").classList.add("is-api");
@@ -516,6 +559,16 @@
   $("#api-status-filter").addEventListener("change", function () {
     apiOffset = 0;
     loadApiOpportunities();
+  });
+  $("#api-signout").addEventListener("click", function () {
+    sessionStorage.removeItem(apiTokenKey);
+    apiToken = "";
+    opportunities = [];
+    apiTotal = 0;
+    apiNeedsToken = true;
+    apiError = "Sign in with the private preview access token.";
+    renderApiOpportunities();
+    $("#api-signout").hidden = true;
   });
   $("#api-prev").addEventListener("click", function () {
     apiOffset = Math.max(0, apiOffset - apiLimit);

@@ -143,17 +143,19 @@
         </div>
       </div>
       <div class="table-scroll">
-        <div class="table" role="table" aria-label="New opportunities, ranked by match score">
-          <div class="row row--head" role="row">
-            <span role="columnheader">Rank / fit</span><span role="columnheader">Grant / funder</span><span role="columnheader">Focus / pillar fit</span><span role="columnheader">City / reach</span><span role="columnheader">Award</span><span role="columnheader">Apply by</span><span role="columnheader">Funding</span><span role="columnheader">Assets¹</span><span role="columnheader">Status</span><span role="columnheader">Action</span>
-          </div>
-          <div id="opps-rows" role="rowgroup"></div>
-          <div class="reasoning">
-            <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-sparkles"/></svg>
-            <div>
-              <h3>How the match score works</h3>
-              <p>Scores use the organization’s 10-point criteria: subject alignment (5), city or unrestricted national reach (2), a $10k–$50k award (1), a deadline 2–4 months away (1), and confirmed $10M+ managed assets (1). Hard disqualifiers override the score.</p>
-            </div>
+        <table class="table" aria-label="New opportunities, ranked by match score">
+          <thead>
+            <tr class="row row--head">
+              <th scope="col">Rank / fit</th><th scope="col">Grant / funder</th><th scope="col">Focus / pillar fit</th><th scope="col">City / reach</th><th scope="col">Award</th><th scope="col">Apply by</th><th scope="col">Funding</th><th scope="col">Assets¹</th><th scope="col">Status</th><th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody id="opps-rows"></tbody>
+        </table>
+        <div class="reasoning">
+          <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-sparkles"/></svg>
+          <div>
+            <h3>How the match score works</h3>
+            <p>Scores use the organization’s 10-point criteria: subject alignment (5), city or unrestricted national reach (2), a $10k–$50k award (1), a deadline 2–4 months away (1), and confirmed $10M+ managed assets (1). Hard disqualifiers override the score.</p>
           </div>
         </div>
       </div>
@@ -193,7 +195,7 @@
         <article class="card card-pad">
           <div class="card-head"><h3 class="ts-title">Application rhythm</h3><p class="ts-small">Submissions in each two-week interval · 25 Jul–16 Oct 2026</p></div>
           <div class="rhythm-summary"><div class="lead"><span class="ts-num-lg">24</span><span class="ts-small muted">applications submitted</span></div><span class="rate">2.0 / week</span></div>
-          <div id="chart" class="chart" role="img" aria-label="Applications submitted per two-week interval: 2, 3, 4, 5, 4, 6"></div>
+          <fieldset id="chart" class="chart" aria-label="Applications submitted per two-week interval: 2, 3, 4, 5, 4, 6"></fieldset>
           <div class="pipeline"><div><b>24</b><span>Applied</span></div><div><b>18</b><span>To review</span></div><div><b>38</b><span>Archived</span></div></div>
         </article>
       </div>
@@ -208,8 +210,8 @@
         <article class="card card-pad">
           <div class="card-head"><h3 class="ts-title">Private vs. public / government</h3><p class="ts-small">Demo opportunity mix, applications and awarded funding</p></div>
           <div class="funding">
-            <div class="ring" role="img" aria-label="75% private, 25% public or government">
-              <svg viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="67" fill="none" stroke="#ca765f" stroke-width="16"/><circle cx="75" cy="75" r="67" fill="none" stroke="#247d73" stroke-width="16" stroke-dasharray="315.7 421" transform="rotate(-90 75 75)"/></svg>
+            <div class="ring">
+              <svg viewBox="0 0 150 150" role="img" aria-label="75% private, 25% public or government"><circle cx="75" cy="75" r="67" fill="none" stroke="#ca765f" stroke-width="16"/><circle cx="75" cy="75" r="67" fill="none" stroke="#247d73" stroke-width="16" stroke-dasharray="315.7 421" transform="rotate(-90 75 75)"/></svg>
               <span class="pct">75%</span><span class="lbl">private</span>
             </div>
             <div class="funding-metrics">

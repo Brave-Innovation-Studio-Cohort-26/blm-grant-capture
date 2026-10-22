@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import Generator
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import get_settings
 
 
 def _normalize_database_url(database_url: str) -> str:
@@ -19,12 +20,8 @@ def _normalize_database_url(database_url: str) -> str:
     return database_url
 
 
-database_url = os.environ.get("DATABASE_URL")
-if not database_url:
-    raise RuntimeError("DATABASE_URL must be set before importing app.db.database")
-
 engine = create_engine(
-    _normalize_database_url(database_url),
+    _normalize_database_url(get_settings().database_url),
     pool_pre_ping=True,
 )
 

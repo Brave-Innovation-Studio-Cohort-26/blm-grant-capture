@@ -1,0 +1,49 @@
+# Local stack: a throwaway Postgres loaded with db/migrations, plus the pipeline.
+#
+#   docker compose up --build        build and run everything
+#   docker compose run --rm pipeline run the pipeline once more
+#   docker compose down -v           stop and delete the database volume
+#
+# Postgres is published on 5433 so it does not clash with Postgres.app on 5432.
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: blm_grant_capture
+    ports:
+      - "5433:5432"
+    volumes:
+      # Runs every .sql file in name order, only when the volume is empty.
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d blm_grant_capture"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  pipeline:
+    build: ./grant-pipeline
+    # Secrets (Gmail, Gemini, bucket) live in grant-pipeline/.env, which is gitignored.
+    env_file:
+      - path: ./grant-pipeline/.env
+        required: false
+    # Overrides .env so local runs never touch the Railway database or bucket.
+    # An empty BUCKET makes storage write to grant-pipeline/data instead.
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/blm_grant_capture
+      BUCKET: ""
+    volumes:
+      - ./grant-pipeline/data:/srv/data
+    # Lets the container reach Ollama on the host (automatic on Mac, needed on Linux).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview · Brave Like Me grant workspace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Lora:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="api-config.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-heart-handshake" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path><path d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66"></path><path d="m18 15-2-2"></path><path d="m15 18-2-2"></path></symbol>
+<symbol id="i-layout-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></symbol>
+<symbol id="i-scan-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><circle cx="12" cy="12" r="3"></circle><path d="m16 16-1.9-1.9"></path></symbol>
+<symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"></path><path d="m21.854 2.147-10.94 10.939"></path></symbol>
+<symbol id="i-chart-no-axes-combined" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16v5"></path><path d="M16 14v7"></path><path d="M20 10v11"></path><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"></path><path d="M4 18v3"></path><path d="M8 14v7"></path></symbol>
+<symbol id="i-building-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"></path><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"></path><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"></path><path d="M10 6h4"></path><path d="M10 10h4"></path><path d="M10 14h4"></path><path d="M10 18h4"></path></symbol>
+<symbol id="i-sliders-horizontal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"></line><line x1="10" x2="3" y1="4" y2="4"></line><line x1="21" x2="12" y1="12" y2="12"></line><line x1="8" x2="3" y1="12" y2="12"></line><line x1="21" x2="16" y1="20" y2="20"></line><line x1="12" x2="3" y1="20" y2="20"></line><line x1="14" x2="14" y1="2" y2="6"></line><line x1="8" x2="8" y1="10" y2="14"></line><line x1="16" x2="16" y1="18" y2="22"></line></symbol>
+<symbol id="i-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5V19A9 3 0 0 0 21 19V5"></path><path d="M3 12A9 3 0 0 0 21 12"></path></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></symbol>
+<symbol id="i-calendar-days" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path><path d="M8 14h.01"></path><path d="M12 14h.01"></path><path d="M16 14h.01"></path><path d="M8 18h.01"></path><path d="M12 18h.01"></path><path d="M16 18h.01"></path></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></symbol>
+<symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></symbol>
+<symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></symbol>
+<symbol id="i-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></symbol>
+<symbol id="i-arrow-down-wide-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 16 4 4 4-4"></path><path d="M7 20V4"></path><path d="M11 4h10"></path><path d="M11 8h7"></path><path d="M11 12h4"></path></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></symbol>
+<symbol id="i-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path><path d="M4 17v2"></path><path d="M5 18H3"></path></symbol>
+
+</defs></svg>
+
+<div class="app">
+  <nav class="sidebar" aria-label="Primary">
+    <div class="brand">
+      <div class="brand-mark"><svg class="icon" width="23" height="23" aria-hidden="true"><use href="#i-heart-handshake"/></svg></div>
+      <div>
+        <p class="brand-name">Brave Like Me</p>
+        <p class="brand-sub">GRANT WORKSPACE</p>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <p class="nav-label">WORKSPACE</p>
+      <ul class="nav-list">
+        <li><a class="nav-item" href="#overview" aria-current="page"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-layout-dashboard"/></svg><span class="label">Overview</span></a></li>
+        <li><a class="nav-item" href="#opportunities-section"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-scan-search"/></svg><span class="label">Opportunities</span><span class="count">18</span></a></li>
+        <li><a class="nav-item" href="#applications-workspace"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-send"/></svg><span class="label">Applications</span><span class="count">24</span></a></li>
+        <li><a class="nav-item" href="#analytics"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-chart-no-axes-combined"/></svg><span class="label">Analytics</span></a></li>
+      </ul>
+    </div>
+
+    <div class="nav-group">
+      <p class="nav-label" style="margin-bottom:16px">ORGANIZATION</p>
+      <ul class="ref-list">
+        <li><a class="ref-link" href="#organization-profile"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-building-2"/></svg>Organization profile</a></li>
+        <li><a class="ref-link" href="#matching-criteria"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg>Matching criteria</a></li>
+        <li><a class="ref-link" href="#data-sources"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-database"/></svg>Data sources</a></li>
+      </ul>
+    </div>
+
+    <div class="mission">
+      <div class="mission-rule"></div>
+      <p class="ts-quote mission-quote">Big dreams.<br>Brave possibilities.</p>
+      <p class="mission-note">ILLUSTRATIVE WORKSPACE</p>
+    </div>
+  </nav>
+
+  <main class="workspace">
+    <!-- Overview -->
+    <section class="stack-lg" id="overview" aria-labelledby="page-title">
+      <div class="utility-bar">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><span>Workspace</span><span aria-hidden="true">/</span><span aria-current="page">Overview</span></nav>
+        <div class="tools">
+          <span class="demo-badge">DEMO DATA</span>
+          <span class="snapshot">Snapshot · 16 Oct 2026</span>
+          <button class="btn btn-outline api-signout" id="api-signout" type="button" hidden>Sign out</button>
+          <button class="icon-btn" type="button" aria-label="Notifications"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-bell"/></svg></button>
+          <span class="avatar" aria-label="Workspace: BLM">BLM</span>
+        </div>
+      </div>
+
+      <div class="page-heading">
+        <div>
+          <h1 id="page-title" class="ts-display">More possibilities, in focus.</h1>
+          <p class="ts-body sub">Your grant pipeline, mission fit and community reach — in one place.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" id="export-report" type="button"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-download"/></svg><span>Export report</span></button>
+        </div>
+      </div>
+
+      <p class="disclosure"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-info"/></svg><span>Illustrative template. All metrics and fictional opportunities below are demo data; organization facts are supplied by Brave Like Me.</span></p>
+
+      <div class="top-numbers">
+        <article class="metric metric--hero">
+          <div class="metric-head"><span>Grants applied</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></div>
+          <div class="metric-body"><span class="ts-num-xl">24</span>
+            <span class="spark" aria-hidden="true"><i style="--h:10"></i><i style="--h:16"></i><i style="--h:21"></i><i style="--h:26"></i><i style="--h:21"></i><i style="--h:32"></i></span></div>
+          <p class="metric-ctx"><b>12 WEEKS</b><span>2.0 applications per week</span></p>
+        </article>
+        <article class="metric">
+          <div class="metric-head"><span>New grants this week</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></div>
+          <div class="metric-body"><span class="ts-num-xl">05</span>
+            <span class="spark" aria-hidden="true"><i style="--h:8"></i><i style="--h:17"></i><i style="--h:12"></i><i style="--h:25"></i><i style="--h:32"></i></span></div>
+          <p class="metric-ctx"><b>12–16 OCT</b><span>4 meet the useful-match threshold</span></p>
+        </article>
+        <article class="metric">
+          <div class="metric-head"><span>Opportunities to review</span><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></div>
+          <div class="metric-body"><span class="ts-num-xl">18</span>
+            <span class="spark" aria-hidden="true"><i style="--h:28"></i><i style="--h:24"></i><i style="--h:32"></i><i style="--h:21"></i><i style="--h:18"></i></span></div>
+          <p class="metric-ctx"><b>8 USEFUL</b><span>10 need a closer eligibility check</span></p>
+        </article>
+      </div>
+    </section>
+
+    <section class="stack-lg" id="organization-profile" aria-labelledby="profile-title">
+      <div class="section-heading"><div class="titles"><p class="ts-overline">STANDARDIZED GRANT INFORMATION</p><h2 class="ts-section" id="profile-title">Brave Like Me Foundation</h2></div><div class="profile-actions"><p class="scope">EIN <span class="mono">92-1218185</span></p><button class="btn btn-outline" id="copy-standard-profile" type="button">Copy application profile</button></div></div>
+      <article class="card card-pad profile-mission"><div class="card-head"><h3 class="ts-title">Mission statement</h3></div><p id="mission-statement">At Brave Like Me, we don’t believe in impossibilities. We believe in brave-possibilities. We possess big dreams, bold ideas and an unwavering drive to make them a reality for children with Complex Medical Conditions and their families. We might not always get it on the first try, but we’ll never stop figuring out how to make it happen. We bring our mission to life through our three main pillars of experiences: Brave Friends, Brave Pets and Brayden's Books.</p></article>
+      <div class="program-list" aria-label="Programs">
+        <article class="profile-program"><p class="ts-overline">BRAVE FRIENDS</p><h3>Adventures with a friend or sibling</h3><p>Shared experiences for children facing chronic illness, complex medical conditions, or life-threatening diagnoses. Activities build connection, confidence, resilience, and courage for children of all abilities.</p></article>
+        <article class="profile-program"><p class="ts-overline">BRAVE PETS</p><h3>Reunions and therapy with family pets</h3><p>Brings children in hospitals together with their own beloved pets, and supports animal companionship and therapy to ease stress, anxiety, and disconnection.</p></article>
+        <article class="profile-program"><p class="ts-overline">BRAYDEN'S BOOKS</p><h3>A book children can keep</h3><p>Provides inspiring books to children and caregivers at Ronald McDonald Houses and children's hospitals, sharing stories of bravery, hope, friendship, and compassion.</p></article>
+      </div>
+      <article class="card card-pad criteria-panel" id="matching-criteria">
+        <div class="card-head"><h3 class="ts-title">How grant fit is scored</h3><p class="ts-small">10-point score: subject alignment 5 · focus-city or national eligibility 2 · $10k–$50k award range 1 · deadline 2–4 months away 1 · $10M+ managed assets 1. Unknown assets do not disqualify.</p></div>
+        <div class="disqualifier-list"><span>Automatic disqualifiers</span><b>Missed deadline</b><b>Adults only</b><b>Pet adoption</b><b>Outside eligible network</b><b>Grant budget $1M+</b></div>
+      </article>
+      <p class="method" id="data-sources">Focus cities: Cincinnati/Northern Kentucky, Lexington, Dayton, New Orleans, Indianapolis, Hartford, Baltimore, and national opportunities with no city restriction. Opportunity records are manually entered and stored in this browser; no grant database integration is configured.</p>
+    </section>
+
+    <!-- New opportunities -->
+    <section class="card" id="opportunities-section" aria-labelledby="opps-title">
+      <div class="opps-head">
+        <div>
+          <h2 id="opps-title" class="ts-title-lg"><span>New opportunities this week</span><span class="count">05</span></h2>
+          <p class="sub" id="opportunities-subtitle">12–16 Oct 2026 · Fictional funders · Ranked by criteria-based match, highest first</p>
+        </div>
+        <div class="opps-controls">
+          <label class="search-control"><span class="sr-only">Search opportunities</span><input id="opportunity-search" type="search" placeholder="Search grants" autocomplete="off"></label>
+          <label class="api-filter" id="api-status-filter-wrap" hidden>Status
+            <select id="api-status-filter">
+              <option value="">All statuses</option>
+              <option value="needs_review">Needs review</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+              <option value="in_progress">In progress</option>
+              <option value="completed">Completed</option>
+              <option value="expired">Expired</option>
+            </select>
+          </label>
+          <button class="sort-btn" id="sort-opportunities" type="button" aria-label="Sort by match score, descending"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-arrow-down-wide-narrow"/></svg><span>Match score ↓</span></button>
+          <button class="view-all" id="add-opportunity" type="button">+ Add opportunity</button>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="table" aria-label="New opportunities, ranked by match score">
+          <thead>
+            <tr class="row row--head" id="opps-head-row">
+              <th scope="col">Rank / fit</th><th scope="col">Grant / funder</th><th scope="col">Focus / pillar fit</th><th scope="col">City / reach</th><th scope="col">Award</th><th scope="col">Apply by</th><th scope="col">Funding</th><th scope="col">Assets¹</th><th scope="col">Status</th><th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody id="opps-rows"></tbody>
+        </table>
+        <output class="api-list-state" id="api-list-state" aria-live="polite" hidden></output>
+        <div class="api-pagination" id="api-pagination" hidden>
+          <button class="btn btn-outline" id="api-prev" type="button">Previous</button>
+          <span id="api-page-label"></span>
+          <button class="btn btn-outline" id="api-next" type="button">Next</button>
+        </div>
+        <div class="reasoning" id="opportunities-reasoning">
+          <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-sparkles"/></svg>
+          <div>
+            <h3>How the match score works</h3>
+            <p>Scores use the organization’s 10-point criteria: subject alignment (5), city or unrestricted national reach (2), a $10k–$50k award (1), a deadline 2–4 months away (1), and confirmed $10M+ managed assets (1). Hard disqualifiers override the score.</p>
+          </div>
+        </div>
+      </div>
+      <p class="footnote">   ¹ Managed assets of $10M+ are a preference, not mandatory eligibility. Unknown assets do not disqualify. *Confirm service-area eligibility before applying.</p>
+    </section>
+
+    <section class="card card-pad application-workspace" id="applications-workspace" aria-labelledby="applications-title">
+      <div class="card-head"><p class="ts-overline">YOUR NEXT STEPS</p><h2 class="ts-title-lg" id="applications-title">Application pipeline</h2><p class="ts-small">Move a matched opportunity into planning, then track it through submission and award.</p></div>
+      <div id="application-list" class="application-list" aria-live="polite"></div>
+    </section>
+
+    <section class="card card-pad archive-workspace" id="archive-workspace" aria-labelledby="archive-title">
+      <div class="card-head"><p class="ts-overline">PAST SUBMISSIONS</p><h2 class="ts-title-lg" id="archive-title">Previous applications</h2><p class="ts-small">Keep a record of prior proposals, notes, and the application content you used.</p></div>
+      <div id="archive-list" class="archive-list" aria-live="polite"></div>
+    </section>
+
+    <section class="card card-pad calendar-panel" id="deadline-calendar" aria-labelledby="calendar-title">
+      <div class="calendar-header"><div class="card-head"><p class="ts-overline">APPLICATION WINDOWS</p><h2 class="ts-title-lg" id="calendar-title">Grant calendar</h2><p class="ts-small">Opening and deadline dates are added automatically from each opportunity.</p></div><div class="calendar-month-controls"><button class="icon-btn calendar-prev" type="button" aria-label="Previous month">‹</button><h3 id="calendar-month" class="ts-title">Current month</h3><button class="icon-btn calendar-next" type="button" aria-label="Next month">›</button></div></div>
+      <div class="calendar-layout"><div class="calendar-main"><div class="calendar-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div><div id="calendar-grid" class="calendar-grid" aria-label="Grant application calendar"></div></div><aside class="calendar-agenda"><h3 id="calendar-selected-date" class="ts-title">Select a date</h3><div id="calendar-events" class="calendar-events" aria-live="polite"></div></aside></div>
+    </section>
+
+    <!-- Grant analytics -->
+    <section class="stack-lg" id="analytics" aria-labelledby="analytics-title" style="gap:18px">
+      <div class="section-heading">
+        <div class="titles"><p class="ts-overline">UNDERSTAND THE PIPELINE</p><h2 id="analytics-title" class="ts-section">Where effort meets opportunity</h2></div>
+        <p class="scope">Demo · 80 screened opportunities · 12-week cohort</p>
+      </div>
+
+      <div class="grid-2">
+        <article class="card card-pad">
+          <div class="card-head"><h3 class="ts-title">Useful opportunities vs. ranking</h3><p class="ts-small">Useful = confirmed fit + score ≥70. Scored out of 100.</p></div>
+          <div class="hero-count"><p class="num ts-num-lg">32<span> / 80</span></p><p class="meta">40% useful · 24 applied · 8 to review</p></div>
+          <p class="legend"><span><i class="c-applied"></i>Applied</span><span><i class="c-useful"></i>Useful, not applied</span><span><i class="c-below"></i>Below threshold</span></p>
+          <div id="bands" class="bands"></div>
+          <p class="insight">Next best step: review the 3 unsubmitted opportunities scoring 80–89.</p>
+        </article>
+        <article class="card card-pad">
+          <div class="card-head"><h3 class="ts-title">Application rhythm</h3><p class="ts-small">Submissions in each two-week interval · 25 Jul–16 Oct 2026</p></div>
+          <div class="rhythm-summary"><div class="lead"><span class="ts-num-lg">24</span><span class="ts-small muted">applications submitted</span></div><span class="rate">2.0 / week</span></div>
+          <fieldset id="chart" class="chart" aria-label="Applications submitted per two-week interval: 2, 3, 4, 5, 4, 6"></fieldset>
+          <div class="pipeline"><div><b>24</b><span>Applied</span></div><div><b>18</b><span>To review</span></div><div><b>38</b><span>Archived</span></div></div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card card-pad">
+          <div class="card-head"><h3 class="ts-title">Are we applying where the opportunities are?</h3><p class="ts-small">One primary coverage region per opportunity; nationwide is separate.</p></div>
+          <p class="legend"><span><i class="c-useful"></i>Available · 80</span><span><i class="c-applied"></i>Applied · 24</span></p>
+          <div id="regions" class="regions"></div>
+          <p class="insight">Nationwide is least covered: 25% applied vs. 35% in the Southeast.</p>
+        </article>
+        <article class="card card-pad">
+          <div class="card-head"><h3 class="ts-title">Private vs. public / government</h3><p class="ts-small">Demo opportunity mix, applications and awarded funding</p></div>
+          <div class="funding">
+            <div class="ring">
+              <svg viewBox="0 0 150 150" role="img" aria-label="75% private, 25% public or government"><circle cx="75" cy="75" r="67" fill="none" stroke="#ca765f" stroke-width="16"/><circle cx="75" cy="75" r="67" fill="none" stroke="#247d73" stroke-width="16" stroke-dasharray="315.7 421" transform="rotate(-90 75 75)"/></svg>
+              <span class="pct">75%</span><span class="lbl">private</span>
+            </div>
+            <div class="funding-metrics">
+              <div class="fm-row head"><span>SOURCE</span><span>Opps</span><span>Applied</span><span>Awarded</span></div>
+              <div class="fm-row"><span class="t t-private">Private</span><span class="n">60</span><span class="n">18</span><span class="n">$180k</span></div>
+              <div class="fm-row"><span class="t t-public">Public / gov.</span><span class="n">20</span><span class="n">6</span><span class="n">$60k</span></div>
+              <p class="ts-micro muted" style="line-height:1.5">8 illustrative awards: 6 private + 2 public. Awarded totals are not requested amounts.</p>
+            </div>
+          </div>
+          <p class="insight">Both sources convert 30% of available opportunities into applications.</p>
+        </article>
+      </div>
+
+      <article class="card card-pad">
+        <div class="card-head"><h3 class="ts-title">Which services receive funding — and where?</h3><p class="ts-small">Demo awards attributed once to a mission pillar and a primary region · Values in USD thousands</p></div>
+        <div style="overflow-x:auto"><div class="matrix">
+          <div class="matrix-row head"><span>MISSION PILLAR</span><span>APPLIED</span><span>AWARDS</span><span>Northeast</span><span>Southeast</span><span>Midwest</span><span>West</span><span>Nationwide</span><span>Total</span></div>
+          <div id="matrix-body" class="matrix" style="gap:8px"></div>
+        </div></div>
+        <div class="service-insight"><p class="insight" style="line-height:normal">Brave Friends leads: $120k, or 50% of awarded funding. Its largest region is the Southeast.</p><p class="tot">TOTAL  $240k</p></div>
+      </article>
+    </section>
+
+    <!-- Community reach -->
+    <section class="stack-lg" aria-labelledby="reach-title" style="gap:18px">
+      <div class="section-heading">
+        <div class="titles"><p class="ts-overline">GROW THE CIRCLE OF SUPPORT</p><h2 id="reach-title" class="ts-section">Where our community begins</h2></div>
+        <p class="scope">Demo · Same 12-week period · Synthetic audience data</p>
+      </div>
+      <div class="audience-metrics">
+        <div><span class="ts-num-md v">2,400</span><span class="l">website sessions</span></div>
+        <div><span class="ts-num-md v">120</span><span class="l">first-time donors</span></div>
+        <div><span class="ts-num-md v">60</span><span class="l">volunteer sign-ups</span></div>
+      </div>
+      <div class="grid-2">
+        <article class="card card-pad">
+          <div class="card-head"><h3 class="ts-title">How supporters find us</h3><p class="ts-small">Illustrative first-touch attribution for donors and volunteers</p></div>
+          <div class="origin-head"><span>TRAFFIC SOURCE</span><span>SESSIONS</span><span>Donors</span><span>Volunteers</span></div>
+          <div id="sources" class="origins"></div>
+          <div class="origin-total"><span>Total</span><span class="sessions">2,400</span><span class="donors">120</span><span class="vols">60</span></div>
+        </article>
+        <article class="card card-pad">
+          <div class="card-head"><h3 class="ts-title">Where supporters come from</h3><p class="ts-small">Illustrative session and supporter geography · US regions</p></div>
+          <div class="origin-head"><span>REGION</span><span>SESSIONS</span><span>Donors</span><span>Volunteers</span></div>
+          <div id="geography" class="origins"></div>
+          <div class="origin-total"><span>Total</span><span class="sessions">2,400</span><span class="donors">120</span><span class="vols">60</span></div>
+        </article>
+      </div>
+      <div class="priorities">
+        <article class="priority"><span class="n">01</span><div><h3>Turn search interest into participation</h3><p>Search drives 40% of sessions but 20% of volunteer sign-ups. Test a clearer volunteer call to action; demo rate is 1.25% vs. social’s 3.75%.</p></div></article>
+        <article class="priority"><span class="n">02</span><div><h3>Build a stronger welcome in the West</h3><p>The West brings 17% of traffic, but 10% of donors. Test region-relevant stories and giving paths; donor rate is 3% vs. the Northeast’s 6%.</p></div></article>
+      </div>
+      <p class="method">Each synthetic donor and volunteer is assigned one first-touch source and one region. Conversion rates = attributed supporters ÷ sessions; no real donor or volunteer records are shown.</p>
+    </section>
+
+    <footer class="data-note"><p>Template workspace · All grants, funders, awards and audience records are fictional.</p><div class="footer-tools"><button id="reset-workspace" type="button">Reset demo workspace</button><p class="mono">DEMO SNAPSHOT / 16 OCT 2026</p></div></footer>
+  </main>
+</div>
+<dialog id="opportunity-dialog" class="form-dialog">
+  <form id="opportunity-form" method="dialog">
+    <div class="dialog-head"><div><p class="ts-overline">OPPORTUNITY</p><h2 class="ts-title-lg">Add a grant</h2></div><button class="icon-btn dialog-close" type="button" aria-label="Close">×</button></div>
+    <label>Grant name<input name="grant" required maxlength="100" placeholder="Community impact fund"></label>
+    <label>Funder<input name="funder" required maxlength="100" placeholder="Foundation name"></label>
+    <label>Program<select name="program"><option>Brave Friends</option><option>Brave Pets</option><option>Brayden's Books</option></select></label>
+    <label>Relevant subject areas<input name="focus" required maxlength="180" placeholder="Children, medical, pet therapy"><small>Use terms from the organization criteria to score subject alignment.</small></label>
+    <label>Eligible city or reach<select name="region" required><option value="">Choose location</option><option>Cincinnati/Northern Kentucky</option><option>Lexington, KY</option><option>Dayton, OH</option><option>New Orleans</option><option>Indianapolis</option><option>Hartford, CT</option><option>Baltimore, MD</option><option>National, city non-restrictive</option></select></label>
+    <div class="form-grid"><label>Award minimum ($)<input name="awardMin" type="number" min="0" step="1000" value="10000" required></label><label>Award maximum ($)<input name="awardMax" type="number" min="0" step="1000" value="50000" required></label></div>
+    <div class="form-grid"><label>Funder managed assets ($M)<input name="assetsMillions" type="number" min="0" step="0.1" placeholder="Unknown"></label><label>Total grant budget ($)<input name="budget" type="number" min="0" step="1000" placeholder="Unknown"></label></div>
+    <div class="form-grid"><label>Application opens<input name="opensOn" type="date" required></label><label>Submission deadline<input name="deadline" type="date" required></label></div>
+    <fieldset class="eligibility-flags"><legend>Eligibility checks</legend><label><input name="adultsOnly" type="checkbox"> Adults only</label><label><input name="petAdoption" type="checkbox"> Pet adoption</label><label><input name="outsideNetwork" type="checkbox"> Outside eligible network</label></fieldset>
+    <div class="dialog-actions"><button class="btn btn-outline dialog-cancel" type="button">Cancel</button><button class="btn btn-primary" type="submit">Save opportunity</button></div>
+  </form>
+</dialog>
+<dialog id="opportunity-detail-dialog" class="form-dialog detail-dialog">
+  <div class="dialog-head"><div><p class="ts-overline">LIVE SUPABASE RECORD</p><h2 class="ts-title-lg" id="detail-title">Opportunity details</h2><p class="ts-small" id="detail-funder"></p></div><button class="icon-btn detail-close" type="button" aria-label="Close">×</button></div>
+  <dl class="detail-facts">
+    <div><dt>Status</dt><dd id="detail-status"></dd></div>
+    <div><dt>Deadline</dt><dd id="detail-deadline"></dd></div>
+    <div><dt>Award</dt><dd id="detail-award"></dd></div>
+  </dl>
+  <section><h3 class="ts-title">Requirements</h3><ul id="detail-requirements" class="detail-list"></ul></section>
+  <section><h3 class="ts-title">Documents</h3><ul id="detail-documents" class="detail-list"></ul></section>
+  <div class="dialog-actions"><button class="btn btn-outline detail-close" type="button">Close</button></div>
+</dialog>
+<dialog id="reset-dialog" class="form-dialog">
+  <div class="dialog-head"><div><p class="ts-overline">DEMO WORKSPACE</p><h2 class="ts-title-lg">Reset saved changes?</h2></div><button class="icon-btn reset-close" type="button" aria-label="Close">×</button></div>
+  <p class="ts-body">This clears locally saved opportunities and application stages, then restores the original demo data.</p>
+  <div class="dialog-actions"><button class="btn btn-outline reset-cancel" type="button">Keep changes</button><button class="btn btn-primary" id="confirm-reset" type="button">Reset workspace</button></div>
+</dialog>
+<output id="toast" class="toast" aria-live="polite"></output>
+<script src="fixtures.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

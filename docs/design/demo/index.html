@@ -134,10 +134,22 @@
       <div class="opps-head">
         <div>
           <h2 id="opps-title" class="ts-title-lg"><span>New opportunities this week</span><span class="count">05</span></h2>
-          <p class="sub">12–16 Oct 2026 · Fictional funders · Ranked by criteria-based match, highest first</p>
+          <p class="sub" id="opportunities-subtitle">12–16 Oct 2026 · Fictional funders · Ranked by criteria-based match, highest first</p>
         </div>
         <div class="opps-controls">
           <label class="search-control"><span class="sr-only">Search opportunities</span><input id="opportunity-search" type="search" placeholder="Search grants" autocomplete="off"></label>
+          <label class="api-filter" id="api-status-filter-wrap" hidden>Status
+            <select id="api-status-filter">
+              <option value="">All statuses</option>
+              <option value="needs_review">Needs review</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+              <option value="in_progress">In progress</option>
+              <option value="completed">Completed</option>
+              <option value="expired">Expired</option>
+            </select>
+          </label>
           <button class="sort-btn" id="sort-opportunities" type="button" aria-label="Sort by match score, descending"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-arrow-down-wide-narrow"/></svg><span>Match score ↓</span></button>
           <button class="view-all" id="add-opportunity" type="button">+ Add opportunity</button>
         </div>
@@ -145,13 +157,19 @@
       <div class="table-scroll">
         <table class="table" aria-label="New opportunities, ranked by match score">
           <thead>
-            <tr class="row row--head">
+            <tr class="row row--head" id="opps-head-row">
               <th scope="col">Rank / fit</th><th scope="col">Grant / funder</th><th scope="col">Focus / pillar fit</th><th scope="col">City / reach</th><th scope="col">Award</th><th scope="col">Apply by</th><th scope="col">Funding</th><th scope="col">Assets¹</th><th scope="col">Status</th><th scope="col">Action</th>
             </tr>
           </thead>
           <tbody id="opps-rows"></tbody>
         </table>
-        <div class="reasoning">
+        <div class="api-list-state" id="api-list-state" role="status" aria-live="polite" hidden></div>
+        <div class="api-pagination" id="api-pagination" hidden>
+          <button class="btn btn-outline" id="api-prev" type="button">Previous</button>
+          <span id="api-page-label"></span>
+          <button class="btn btn-outline" id="api-next" type="button">Next</button>
+        </div>
+        <div class="reasoning" id="opportunities-reasoning">
           <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-sparkles"/></svg>
           <div>
             <h3>How the match score works</h3>
@@ -284,6 +302,17 @@
     <fieldset class="eligibility-flags"><legend>Eligibility checks</legend><label><input name="adultsOnly" type="checkbox"> Adults only</label><label><input name="petAdoption" type="checkbox"> Pet adoption</label><label><input name="outsideNetwork" type="checkbox"> Outside eligible network</label></fieldset>
     <div class="dialog-actions"><button class="btn btn-outline dialog-cancel" type="button">Cancel</button><button class="btn btn-primary" type="submit">Save opportunity</button></div>
   </form>
+</dialog>
+<dialog id="opportunity-detail-dialog" class="form-dialog detail-dialog">
+  <div class="dialog-head"><div><p class="ts-overline">LIVE SUPABASE RECORD</p><h2 class="ts-title-lg" id="detail-title">Opportunity details</h2><p class="ts-small" id="detail-funder"></p></div><button class="icon-btn detail-close" type="button" aria-label="Close">×</button></div>
+  <dl class="detail-facts">
+    <div><dt>Status</dt><dd id="detail-status"></dd></div>
+    <div><dt>Deadline</dt><dd id="detail-deadline"></dd></div>
+    <div><dt>Award</dt><dd id="detail-award"></dd></div>
+  </dl>
+  <section><h3 class="ts-title">Requirements</h3><ul id="detail-requirements" class="detail-list"></ul></section>
+  <section><h3 class="ts-title">Documents</h3><ul id="detail-documents" class="detail-list"></ul></section>
+  <div class="dialog-actions"><button class="btn btn-outline detail-close" type="button">Close</button></div>
 </dialog>
 <dialog id="reset-dialog" class="form-dialog">
   <div class="dialog-head"><div><p class="ts-overline">DEMO WORKSPACE</p><h2 class="ts-title-lg">Reset saved changes?</h2></div><button class="icon-btn reset-close" type="button" aria-label="Close">×</button></div>

@@ -27,7 +27,55 @@ run_pipeline
 | `OLLAMA_MODEL`, `OLLAMA_URL` | extraction | Default `llama3.1:8b` at `host.docker.internal:11434` (use `localhost` outside Docker) |
 | `BUCKET`, `ENDPOINT`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`, `REGION` | storage | From the Railway bucket. If `BUCKET` is empty, files go to `./data` |
 
-Locally these go in `grant-pipeline/.env` (gitignored).
+Copy `grant-pipeline/.env.example` to `grant-pipeline/.env` (gitignored) and
+set `DATABASE_URL`. URL-encode special characters in the password. For the
+Supabase project setup and safe schema bootstrap, see
+[`docs/mvp-day1-database.md`](../docs/mvp-day1-database.md).
+
+## Run the dashboard API locally
+
+The API is a separate web process from the scheduled ingestion worker. To use
+the Supabase database in `grant-pipeline/.env`, run from `grant-pipeline`:
+
+```bash
+py -3 -m pip install -r requirements.txt
+py -3 -m uvicorn app.main:app --reload
+```
+
+The initial read-only endpoints are `GET /api/health`,
+`GET /api/opportunities`, and `GET /api/opportunities/{opportunity_id}`.
+Interactive API docs are available at `http://127.0.0.1:8000/docs`. Test
+`http://127.0.0.1:8000/api/health` first; it runs `SELECT 1` against the
+configured database. The API does not yet implement authentication, so keep it
+local and do not deploy or expose it publicly.
+
+For an isolated local Postgres instance instead of Supabase, start the
+Compose API with `docker compose up --build -d api`; it uses the Compose
+database, not `DATABASE_URL` from `.env`.
+
+Install test dependencies with `pip install -r requirements-dev.txt`, then run
+`pytest` from `grant-pipeline`.
+
+## Connect the dashboard to the API
+
+Keep the API running in one terminal. In a second terminal, serve the existing
+dashboard from the repository root:
+
+```powershell
+Set-Location .\docs\design\demo
+py -3 -m http.server 8001 --bind 127.0.0.1
+```
+
+Open `http://127.0.0.1:8001/?api=1` to use live Supabase opportunities. The
+dashboard list supports search, status filtering, pagination, and viewing
+requirements/documents. Without `?api=1`, it stays in its original demo mode.
+Only the opportunity list and details are live; the remaining dashboard
+metrics and application workflows are explicitly labeled demo data.
+
+The API CORS allow-list defaults to these local dashboard origins. Override
+with `CORS_ORIGINS` only for a trusted origin. The API is not authenticated
+yet: do not expose it to a public network or use this preview for real client
+data until access control has been added.
 
 ## Gmail refresh token (one-off, on your machine)
 

@@ -3,6 +3,16 @@
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); };
   var storageKey = "brave-like-me-workspace-v1";
+  var queryParams = new URLSearchParams(window.location.search);
+  var apiMode = queryParams.get("api") === "1";
+  var apiBase = (queryParams.get("apiBase") || "http://127.0.0.1:8000/api").replace(/\/+$/, "");
+  var apiLimit = 10;
+  var apiOffset = 0;
+  var apiTotal = 0;
+  var apiLoading = false;
+  var apiError = "";
+  var apiRequestNumber = 0;
+  var searchTimer;
   var stages = ["Planning", "Drafting", "Submitted", "Awarded", "Declined"];
   var topicGroups = [
     ["children", "child", "pediatric", "paediatric"],
@@ -64,9 +74,9 @@
     normalized.outsideNetwork = Boolean(normalized.outsideNetwork);
     return normalizeAssets(normalizeAwards(normalizeDates(normalized)));
   }
-  var opportunities = stored && Array.isArray(stored.opportunities) ? stored.opportunities.map(normalizeOpportunity) : D.opportunities.map(normalizeOpportunity);
-  var applications = stored && Array.isArray(stored.applications) ? stored.applications : [];
-  var archivedApplications = stored && Array.isArray(stored.archivedApplications) ? stored.archivedApplications : [];
+  var opportunities = apiMode ? [] : (stored && Array.isArray(stored.opportunities) ? stored.opportunities.map(normalizeOpportunity) : D.opportunities.map(normalizeOpportunity));
+  var applications = apiMode ? [] : (stored && Array.isArray(stored.applications) ? stored.applications : []);
+  var archivedApplications = apiMode ? [] : (stored && Array.isArray(stored.archivedApplications) ? stored.archivedApplications : []);
   var sortDescending = true;
   var toastTimer;
   var calendarCursor = new Date();
@@ -130,6 +140,7 @@
   }
 
   function save() {
+    if (apiMode) return;
     try { localStorage.setItem(storageKey, JSON.stringify({ opportunities: opportunities, applications: applications, archivedApplications: archivedApplications })); }
     catch (error) { notify("Changes could not be saved in this browser."); }
   }
@@ -173,6 +184,10 @@
 
   // Opportunities table
   function renderOpportunities() {
+    if (apiMode) {
+      renderApiOpportunities();
+      return;
+    }
     var query = $("#opportunity-search").value.trim().toLowerCase();
     var visible = opportunities.filter(function (item) {
       return [item.grant, item.funder, item.focus, item.pillar, item.region].join(" ").toLowerCase().includes(query);
@@ -205,6 +220,161 @@
       '<div role="cell">' + action + '</div>' +
       '</div>';
     }).join("") : '<p class="empty-state">No opportunities match that search.</p>';
+  }
+
+  function apiStatusLabel(status) {
+    return String(status || "unknown").replaceAll("_", " ").replace(/\b\w/g, function (letter) { return letter.toUpperCase(); });
+  }
+
+  function apiMoney(value) {
+    return value == null ? "Not provided" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Number(value));
+  }
+
+  function renderApiOpportunities() {
+    $("#opps-rows").innerHTML = "";
+    var state = $("#api-list-state");
+    var table = $(".table");
+    var count = $("#opps-title .count");
+    count.textContent = apiLoading ? "…" : String(apiTotal);
+    $("#api-pagination").hidden = apiLoading || Boolean(apiError) || apiTotal === 0;
+    $("#api-prev").disabled = apiOffset === 0;
+    $("#api-next").disabled = apiOffset + apiLimit >= apiTotal;
+    var first = apiTotal === 0 ? 0 : apiOffset + 1;
+    var last = Math.min(apiOffset + apiLimit, apiTotal);
+    $("#api-page-label").textContent = first + "–" + last + " of " + apiTotal;
+    state.hidden = false;
+    if (apiLoading) {
+      state.textContent = "Loading live opportunities…";
+      return;
+    }
+    if (apiError) {
+      state.innerHTML = '<span>' + esc(apiError) + '</span> <button class="btn btn-outline" id="api-retry" type="button">Retry</button>';
+      $("#api-retry").addEventListener("click", loadApiOpportunities);
+      return;
+    }
+    if (!opportunities.length) {
+      state.textContent = $("#opportunity-search").value || $("#api-status-filter").value
+        ? "No live opportunities match these filters."
+        : "No live opportunities have been added yet.";
+      return;
+    }
+    state.hidden = true;
+    table.classList.add("is-api");
+    $("#opps-rows").innerHTML = opportunities.map(function (item) {
+      return '<tr class="row row--body" role="row">' +
+        '<td class="cell" role="cell"><span>' + esc(item.grant) + '</span><span class="sub">' + esc(item.funder || "Funder not provided") + '</span></td>' +
+        '<td class="cell" role="cell">' + esc(displayDate(item.deadlineISO)) + '</td>' +
+        '<td class="cell mono" role="cell">' + esc(apiMoney(item.awardAmount)) + '</td>' +
+        '<td role="cell"><span class="status">' + esc(apiStatusLabel(item.status)) + '</span></td>' +
+        '<td role="cell"><button class="row-action" type="button" data-api-detail="' + esc(item.id) + '">View details</button></td>' +
+        '</tr>';
+    }).join("");
+  }
+
+  async function loadApiOpportunities() {
+    if (!apiMode) return;
+    var requestNumber = ++apiRequestNumber;
+    apiLoading = true;
+    apiError = "";
+    renderApiOpportunities();
+    var params = new URLSearchParams({
+      limit: String(apiLimit),
+      offset: String(apiOffset),
+      search: $("#opportunity-search").value.trim()
+    });
+    var status = $("#api-status-filter").value;
+    if (status) params.set("status", status);
+    try {
+      var response = await fetch(apiBase + "/opportunities?" + params.toString(), { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("The API returned HTTP " + response.status + ".");
+      var payload = await response.json();
+      if (!Array.isArray(payload.items) || typeof payload.total !== "number") {
+        throw new Error("The API response did not match the expected opportunity list.");
+      }
+      if (requestNumber !== apiRequestNumber) return;
+      opportunities = payload.items.map(function (item) {
+        return {
+          id: String(item.opportunity_id),
+          grant: item.title,
+          funder: item.funder,
+          deadlineISO: item.deadline,
+          awardAmount: item.award_amount,
+          status: item.status
+        };
+      });
+      apiTotal = payload.total;
+    } catch (error) {
+      if (requestNumber !== apiRequestNumber) return;
+      apiError = error instanceof TypeError
+        ? "Could not reach the API. Start the backend and confirm local CORS settings."
+        : error.message;
+    } finally {
+      if (requestNumber === apiRequestNumber) {
+        apiLoading = false;
+        renderApiOpportunities();
+        $(".nav-item[href='#opportunities-section'] .count").textContent = apiTotal;
+      }
+    }
+  }
+
+  async function showApiOpportunity(opportunityId) {
+    var dialog = $("#opportunity-detail-dialog");
+    $("#detail-title").textContent = "Loading opportunity…";
+    $("#detail-funder").textContent = "";
+    $("#detail-status").textContent = "Loading";
+    $("#detail-deadline").textContent = "Loading";
+    $("#detail-award").textContent = "Loading";
+    $("#detail-requirements").replaceChildren();
+    $("#detail-documents").replaceChildren();
+    dialog.showModal();
+    try {
+      var response = await fetch(apiBase + "/opportunities/" + encodeURIComponent(opportunityId), { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error(response.status === 404 ? "This opportunity was not found." : "Could not load details (HTTP " + response.status + ").");
+      var item = await response.json();
+      $("#detail-title").textContent = item.title;
+      $("#detail-funder").textContent = item.funder || "Funder not provided";
+      $("#detail-status").textContent = apiStatusLabel(item.status);
+      $("#detail-deadline").textContent = displayDate(item.deadline);
+      $("#detail-award").textContent = apiMoney(item.award_amount);
+      item.requirements.forEach(function (requirement) {
+        var entry = document.createElement("li");
+        entry.textContent = requirement.description + (requirement.application_type ? " · " + apiStatusLabel(requirement.application_type) : "");
+        $("#detail-requirements").append(entry);
+      });
+      item.documents.forEach(function (documentRecord) {
+        var entry = document.createElement("li");
+        entry.textContent = documentRecord.filename;
+        $("#detail-documents").append(entry);
+      });
+      if (!item.requirements.length) $("#detail-requirements").innerHTML = "<li>No requirements recorded.</li>";
+      if (!item.documents.length) $("#detail-documents").innerHTML = "<li>No documents recorded.</li>";
+    } catch (error) {
+      $("#detail-title").textContent = "Could not load opportunity";
+      $("#detail-funder").textContent = error instanceof TypeError
+        ? "Could not reach the API. Check that the backend is running."
+        : error.message;
+    }
+  }
+
+  function configureApiMode() {
+    if (!apiMode) return;
+    $(".demo-badge").textContent = "LIVE OPPORTUNITIES";
+    $(".snapshot").textContent = "Supabase · live";
+    $(".disclosure span").textContent = "The opportunities list and details below are live from Supabase. Other dashboard metrics and workflows remain illustrative demo data.";
+    $("#data-sources").textContent = "Opportunity records below are read from Supabase through the API. Fit scoring, applications, calendar, and analytics remain illustrative and are not connected to live records.";
+    $("#opps-title > span:first-child").textContent = "Grant opportunities";
+    $("#opportunities-subtitle").textContent = "Live Supabase records · Search and filter opportunities, then open a record for details.";
+    $("#api-status-filter-wrap").hidden = false;
+    $("#sort-opportunities").hidden = true;
+    $("#add-opportunity").hidden = true;
+    $("#opportunities-reasoning").hidden = true;
+    $("#opportunities-section .footnote").hidden = true;
+    $("#api-list-state").hidden = false;
+    $("#api-pagination").hidden = false;
+    $(".table").classList.add("is-api");
+    $("#opps-head-row").innerHTML = "<th scope=\"col\">Grant / funder</th><th scope=\"col\">Apply by</th><th scope=\"col\">Award</th><th scope=\"col\">Review status</th><th scope=\"col\">Details</th>";
+    $(".table").setAttribute("aria-label", "Live grant opportunities");
+    $("#opps-rows").classList.add("is-api");
   }
 
   function renderCalendar() {
@@ -290,6 +460,7 @@
     syncNavState();
   }
 
+  configureApiMode();
   renderWorkspace();
   window.addEventListener("hashchange", syncNavState);
   document.querySelectorAll(".nav-item, .ref-link").forEach(function (link) {
@@ -331,7 +502,31 @@
     if (row) row.scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
-  $("#opportunity-search").addEventListener("input", renderOpportunities);
+  $("#opportunity-search").addEventListener("input", function () {
+    if (!apiMode) {
+      renderOpportunities();
+      return;
+    }
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(function () {
+      apiOffset = 0;
+      loadApiOpportunities();
+    }, 250);
+  });
+  $("#api-status-filter").addEventListener("change", function () {
+    apiOffset = 0;
+    loadApiOpportunities();
+  });
+  $("#api-prev").addEventListener("click", function () {
+    apiOffset = Math.max(0, apiOffset - apiLimit);
+    loadApiOpportunities();
+  });
+  $("#api-next").addEventListener("click", function () {
+    if (apiOffset + apiLimit < apiTotal) {
+      apiOffset += apiLimit;
+      loadApiOpportunities();
+    }
+  });
   $("#sort-opportunities").addEventListener("click", function () {
     sortDescending = !sortDescending;
     $("#sort-opportunities span").textContent = "Match score " + (sortDescending ? "↓" : "↑");
@@ -340,6 +535,11 @@
   });
 
   $("#opps-rows").addEventListener("click", function (event) {
+    var detailButton = event.target.closest("[data-api-detail]");
+    if (detailButton && apiMode) {
+      showApiOpportunity(detailButton.dataset.apiDetail);
+      return;
+    }
     var button = event.target.closest("[data-action]");
     if (!button) return;
     if (button.dataset.action === "add" && !applicationFor(button.dataset.id)) {
@@ -350,6 +550,11 @@
       return;
     }
     $("#applications-workspace").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  document.querySelectorAll(".detail-close").forEach(function (button) {
+    button.addEventListener("click", function () {
+      $("#opportunity-detail-dialog").close();
+    });
   });
 
   $("#application-list").addEventListener("change", function (event) {
@@ -581,4 +786,5 @@
   }
   origins("#sources", D.sources);
   origins("#geography", D.geography);
+  if (apiMode) loadApiOpportunities();
 })();

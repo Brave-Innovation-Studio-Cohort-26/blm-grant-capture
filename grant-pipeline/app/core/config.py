@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str
+    supabase_db_password: str | None = None
+    supabase_db_user: str = "grants_app"
+    cors_origins: str = "http://127.0.0.1:8001,http://localhost:8001"
 
     # Gmail: OAuth client from Google Cloud plus a refresh token for the grant mailbox.
     gmail_client_id: str | None = None

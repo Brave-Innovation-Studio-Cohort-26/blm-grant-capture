@@ -7,8 +7,22 @@
   var storageKey = "brave-like-me-workspace-v1";
   var queryParams = new URLSearchParams(window.location.search);
   var apiMode = queryParams.get("api") === "1";
-  var apiBase = queryParams.get("apiBase") || "http://127.0.0.1:8000/api";
-  while (apiBase.endsWith("/")) apiBase = apiBase.slice(0, -1);
+  function resolveApiBase() {
+    var configuredBase = window.GRANT_API_BASE || "http://127.0.0.1:8000/api";
+    var url = new URL(configuredBase, window.location.origin);
+    var localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
+    var localDevelopment = window.location.protocol === "http:"
+      && localHosts.has(window.location.hostname)
+      && localHosts.has(url.hostname);
+    if (url.username || url.password || url.search || url.hash
+      || (url.protocol !== "https:" && !localDevelopment)) {
+      return "";
+    }
+    var href = url.href;
+    while (href.endsWith("/")) href = href.slice(0, -1);
+    return href;
+  }
+  var apiBase = resolveApiBase();
   var apiLimit = 10;
   var apiOffset = 0;
   var apiTotal = 0;
@@ -310,6 +324,12 @@
 
   async function loadApiOpportunities() {
     if (!apiMode) return;
+    if (!apiBase) {
+      apiError = "The API endpoint is not configured securely. Ask the administrator to configure it.";
+      apiLoading = false;
+      renderApiOpportunities();
+      return;
+    }
     var requestNumber = ++apiRequestNumber;
     apiLoading = true;
     apiError = "";

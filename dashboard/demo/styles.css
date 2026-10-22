@@ -192,7 +192,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .disqualifier-list b { padding: 7px 9px; border-radius: var(--radius-chip); background: var(--color-accent-tint); color: var(--color-accent); font-size: 10px; font-weight: 500; }
 
 .table-scroll { overflow-x: auto; }
-.table[hidden], [hidden] { display: none !important; }
+.table[hidden] { display: none; }
+[hidden] { display: none; }
 .table { min-width: 1360px; }
 .table.is-api { min-width: 760px; }
 .table.is-api .row { grid-template-columns: minmax(260px, 2fr) minmax(110px, 1fr) minmax(110px, 1fr) minmax(125px, 1fr) minmax(100px, .8fr); }

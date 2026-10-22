@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Lora:wght@400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script src="api-config.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -164,7 +165,7 @@
           </thead>
           <tbody id="opps-rows"></tbody>
         </table>
-        <div class="api-list-state" id="api-list-state" role="status" aria-live="polite" hidden></div>
+        <output class="api-list-state" id="api-list-state" aria-live="polite" hidden></output>
         <div class="api-pagination" id="api-pagination" hidden>
           <button class="btn btn-outline" id="api-prev" type="button">Previous</button>
           <span id="api-page-label"></span>

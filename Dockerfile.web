@@ -4,7 +4,7 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
 WORKDIR /srv
-COPY docs/design/demo/ /srv/public/
+COPY dashboard/demo/ /srv/public/
 
 USER 10001:10001
 

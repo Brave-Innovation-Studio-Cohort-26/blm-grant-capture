@@ -60,7 +60,7 @@ components:
   status-chip:   { source: "styles.css (.status)", radius: "{radius.chip}" }
 ---
 
-# Overview
+## Overview
 
 A grant-monitoring workspace for a small nonprofit: quiet, legible and numerate. Teal carries structure and positive progress; terracotta appears only where something needs a human decision. Serif headings give the page a human voice, and monospace keeps every number scannable.
 
@@ -100,16 +100,20 @@ Designed at 1600px: 216px fixed sidebar, content padded 36px, 28px between secti
 ## Components
 
 ### Cards
+
 - **Shape:** 14px radius, `surface`, 1px `line`, 22px padding. Metric cards stack label, figure with sparkline, and a one-line context.
 - **Hero metric:** the single card filled with `primary`; only one per row.
 
 ### Buttons
+
 - **Primary:** `primary` fill, white 600 text, 8px radius. **Outline / ghost:** `surface` with `line`, or `primary-tint` fill. Hover darkens or tints; focus shows a 2px `primary` outline.
 
 ### Status chips
+
 - 6px radius. `primary-tint` + `primary` for "Review"; `accent-tint` + `accent` for "Check eligibility".
 
 ### Data tables and bars
+
 - Header row on `surface-quiet`; top-ranked row on `surface-row-hl`. Heat cells: ≥ $40k `heat-high`, other values `heat-mid`, none `heat-none`, totals `primary-tint`.
 
 ## Icons
@@ -121,12 +125,14 @@ Designed at 1600px: 216px fixed sidebar, content padded 36px, 28px between secti
 
 ## Do's and Don'ts
 
-### Do:
+### Do
+
 - **Do** use `{colors.primary}` for progress and `{colors.accent}` only for attention.
 - **Do** set every figure in IBM Plex Mono.
 - **Do** mark fictional data as demo data in the interface.
 
-### Don't:
+### Don't
+
 - **Don't** add shadows or gradients.
 - **Don't** use a color outside `colors`; add a token first.
 - **Don't** hardcode a font-size in a component; use a `ts-*` text style.

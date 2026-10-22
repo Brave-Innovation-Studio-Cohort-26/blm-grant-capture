@@ -12,7 +12,7 @@ storage as well as Postgres.
 
 | Responsibility | Target | Notes |
 | --- | --- | --- |
-| Static dashboard | Vercel | Project root: `docs/design/demo`; static files only |
+| Static dashboard | Vercel | Project root: `dashboard/demo`; static files only |
 | FastAPI read API | Vercel Python Function | Project root: `grant-pipeline`; connects to Supabase Postgres |
 | Opportunities, requirements, documents | Supabase Postgres | Keep the existing `grants` schema and data |
 | Raw emails, attachments, processed markers | Supabase Storage (private S3-compatible bucket) or another S3-compatible provider | Preserve object keys while copying objects |
@@ -57,9 +57,10 @@ credentials in frontend code.
 
 The FastAPI endpoints currently expose a read-only opportunity list/detail
 contract protected by a shared bearer token. There is no deployed ingestion
-trigger endpoint. The dashboard's authenticated API mode uses `?api=1` and
-accepts an API base URL via `apiBase`; the bearer token is entered in the
-browser and kept in tab-scoped session storage.
+trigger endpoint. The dashboard's authenticated API mode uses `?api=1`; its
+trusted API base URL is set in `dashboard/demo/api-config.js`, not in a query
+parameter. The bearer token is entered in the browser and kept in tab-scoped
+session storage.
 
 ## Phase 0: prepare safely
 
@@ -196,24 +197,28 @@ function limits for the selected plan before deployment.
 
 Create a second Vercel project from the same repository:
 
-1. Set **Root Directory** to `docs/design/demo`.
+1. Set **Root Directory** to `dashboard/demo`.
 2. Configure it as a static site. The directory contains `index.html`,
-   `app.js`, `styles.css`, and `fixtures.js`; it needs no API credentials or
-   database dependency.
-3. After assigning its HTTPS domain, set the API project's `CORS_ORIGINS` to
+   `app.js`, `styles.css`, `fixtures.js`, and the public `api-config.js`; it
+   needs no API credentials or database dependency.
+3. Set `window.GRANT_API_BASE` in `api-config.js` to the trusted HTTPS API URL
+   (for example, `https://<api-domain>/api`) before deploying the dashboard.
+   The dashboard intentionally ignores `apiBase` query parameters so a
+   crafted link cannot redirect the bearer token.
+4. After assigning its HTTPS domain, set the API project's `CORS_ORIGINS` to
    that exact origin and redeploy the API.
-4. Open the dashboard in live mode using the API's origin, for example:
+5. Open the dashboard in live mode, for example:
 
    ```text
-   https://<dashboard-domain>/?api=1&apiBase=https%3A%2F%2F<api-domain>%2Fapi
+   https://<dashboard-domain>/?api=1
    ```
 
-   The `apiBase` value is a service URL, not a credential. Never include the
-   bearer token, database password, Gmail credentials, or LLM key in a URL.
-5. Enter the API bearer token at the sign-in prompt. It should be entered by
+   Never include the bearer token, database password, Gmail credentials, or
+   LLM key in a URL.
+6. Enter the API bearer token at the sign-in prompt. It should be entered by
    the reviewer out of band and stored only in the current tab's
    `sessionStorage`.
-6. Confirm the opportunity list and detail work from the deployed domain.
+7. Confirm the opportunity list and detail work from the deployed domain.
    Only these views are live; the other dashboard panels remain illustrative.
 
 The shared bearer token is a lightweight private-preview gate, not user

@@ -40,8 +40,9 @@ service from the same repository:
    credential or API token.
 3. Generate an HTTPS domain for this service.
 4. Set the API's `CORS_ORIGINS` to exactly this dashboard origin, redeploy the
-   API if needed, and open:
-   `https://<web-domain>/?api=1&apiBase=https%3A%2F%2F<api-domain>%2Fapi`
+   API if needed. Set `window.GRANT_API_BASE` in
+   `dashboard/demo/api-config.js` to `https://<api-domain>/api`, then deploy the
+   dashboard. Open `https://<web-domain>/?api=1`.
 5. Sign in with the API token shared out-of-band. Confirm the opportunity list
    and detail work. Never put the token in that URL.
 

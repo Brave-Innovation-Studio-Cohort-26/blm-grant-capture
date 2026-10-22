@@ -73,12 +73,18 @@ Keep the API running in one terminal. In a second terminal, serve the existing
 dashboard from the repository root:
 
 ```powershell
-Set-Location .\docs\design\demo
+Set-Location .\dashboard\demo
 py -3 -m http.server 8001 --bind 127.0.0.1
 ```
 
 Open `http://127.0.0.1:8001/?api=1` to use live Supabase opportunities. The
-dashboard list supports search, status filtering, pagination, and viewing
+dashboard's [`api-config.js`](../dashboard/demo/api-config.js) defaults to the
+local API at `http://127.0.0.1:8000/api`. For deployment, set
+`window.GRANT_API_BASE` there to the trusted HTTPS API URL and redeploy. The
+API destination is deliberately not read from a query parameter so a crafted
+link cannot redirect the bearer token to another server.
+
+The dashboard list supports search, status filtering, pagination, and viewing
 requirements/documents. Without `?api=1`, it stays in its original demo mode.
 Only the opportunity list and details are live; the remaining dashboard
 metrics and application workflows are explicitly labeled demo data.
@@ -105,8 +111,9 @@ Railway web service** from this repository for the API:
    unauthenticated `GET /api/opportunities` returns 401 before sharing the
    dashboard URL.
 6. Deploy a separate static dashboard service from the repository root using
-   `railway.web.json`. Open the web service domain with `?api=1&apiBase=` set to
-   the API origin, and re-check authenticated list/detail behavior.
+   `railway.web.json`. Set the trusted API URL in
+   `dashboard/demo/api-config.js`, then open the web service domain with
+   `?api=1` and re-check authenticated list/detail behavior.
 
 For a Vercel + Supabase deployment, including the API's serverless database
 pooling settings and migration of the Gmail/LLM worker and its object storage,

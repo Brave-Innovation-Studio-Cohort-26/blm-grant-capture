@@ -1,11 +1,14 @@
 (function () {
   var D = window.FIXTURE;
   var $ = function (s) { return document.querySelector(s); };
-  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); };
+  var esc = function (s) {
+    return String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+  };
   var storageKey = "brave-like-me-workspace-v1";
   var queryParams = new URLSearchParams(window.location.search);
   var apiMode = queryParams.get("api") === "1";
-  var apiBase = (queryParams.get("apiBase") || "http://127.0.0.1:8000/api").replace(/\/+$/, "");
+  var apiBase = queryParams.get("apiBase") || "http://127.0.0.1:8000/api";
+  while (apiBase.endsWith("/")) apiBase = apiBase.slice(0, -1);
   var apiLimit = 10;
   var apiOffset = 0;
   var apiTotal = 0;
@@ -16,6 +19,7 @@
   var apiToken = apiMode ? sessionStorage.getItem(apiTokenKey) || "" : "";
   var apiRequestNumber = 0;
   var searchTimer;
+  class ApiResponseError extends TypeError {}
   var stages = ["Planning", "Drafting", "Submitted", "Awarded", "Declined"];
   var topicGroups = [
     ["children", "child", "pediatric", "paediatric"],
@@ -77,9 +81,16 @@
     normalized.outsideNetwork = Boolean(normalized.outsideNetwork);
     return normalizeAssets(normalizeAwards(normalizeDates(normalized)));
   }
-  var opportunities = apiMode ? [] : (stored && Array.isArray(stored.opportunities) ? stored.opportunities.map(normalizeOpportunity) : D.opportunities.map(normalizeOpportunity));
-  var applications = apiMode ? [] : (stored && Array.isArray(stored.applications) ? stored.applications : []);
-  var archivedApplications = apiMode ? [] : (stored && Array.isArray(stored.archivedApplications) ? stored.archivedApplications : []);
+  function storedArray(name, fallback) {
+    if (apiMode) return [];
+    return stored && Array.isArray(stored[name]) ? stored[name] : fallback;
+  }
+  function isApiConnectionError(error) {
+    return error instanceof TypeError && !(error instanceof ApiResponseError);
+  }
+  var opportunities = storedArray("opportunities", D.opportunities).map(normalizeOpportunity);
+  var applications = storedArray("applications", []);
+  var archivedApplications = storedArray("archivedApplications", []);
   var sortDescending = true;
   var toastTimer;
   var calendarCursor = new Date();
@@ -258,7 +269,7 @@
           apiToken = new FormData(event.currentTarget).get("token").trim();
           sessionStorage.setItem(apiTokenKey, apiToken);
           apiOffset = 0;
-          loadApiOpportunities();
+          void loadApiOpportunities();
         });
         return;
       }
@@ -285,6 +296,18 @@
     }).join("");
   }
 
+  function handleUnauthorizedList(response) {
+    if (response.status !== 401) return false;
+    apiNeedsToken = true;
+    apiError = apiToken ? "That access token was not accepted. Please try again." : "Sign in with the private preview access token.";
+    apiToken = "";
+    sessionStorage.removeItem(apiTokenKey);
+    opportunities = [];
+    apiTotal = 0;
+    $("#api-signout").hidden = true;
+    return true;
+  }
+
   async function loadApiOpportunities() {
     if (!apiMode) return;
     var requestNumber = ++apiRequestNumber;
@@ -302,21 +325,12 @@
       var headers = { Accept: "application/json" };
       if (apiToken) headers.Authorization = "Bearer " + apiToken;
       var response = await fetch(apiBase + "/opportunities?" + params.toString(), { headers: headers });
-      if (response.status === 401) {
-        apiNeedsToken = true;
-        apiError = apiToken ? "That access token was not accepted. Please try again." : "Sign in with the private preview access token.";
-        apiToken = "";
-        sessionStorage.removeItem(apiTokenKey);
-        opportunities = [];
-        apiTotal = 0;
-        $("#api-signout").hidden = true;
-        return;
-      }
+      if (handleUnauthorizedList(response)) return;
       if (response.status === 503) throw new Error("Private API access is not configured. Ask the administrator to set API_ACCESS_TOKEN.");
       if (!response.ok) throw new Error("The API returned HTTP " + response.status + ".");
       var payload = await response.json();
       if (!Array.isArray(payload.items) || typeof payload.total !== "number") {
-        throw new Error("The API response did not match the expected opportunity list.");
+        throw new ApiResponseError("The API response did not match the expected opportunity list.");
       }
       if (requestNumber !== apiRequestNumber) return;
       opportunities = payload.items.map(function (item) {
@@ -334,7 +348,7 @@
       $("#api-signout").hidden = false;
     } catch (error) {
       if (requestNumber !== apiRequestNumber) return;
-      apiError = error instanceof TypeError
+      apiError = isApiConnectionError(error)
         ? "Could not reach the API. Start the backend and confirm local CORS settings."
         : error.message;
     } finally {
@@ -366,7 +380,7 @@
         apiNeedsToken = true;
         $("#api-signout").hidden = true;
         dialog.close();
-        loadApiOpportunities();
+        void loadApiOpportunities();
         return;
       }
       if (!response.ok) throw new Error(response.status === 404 ? "This opportunity was not found." : "Could not load details (HTTP " + response.status + ").");
@@ -553,12 +567,12 @@
     window.clearTimeout(searchTimer);
     searchTimer = window.setTimeout(function () {
       apiOffset = 0;
-      loadApiOpportunities();
+      void loadApiOpportunities();
     }, 250);
   });
   $("#api-status-filter").addEventListener("change", function () {
     apiOffset = 0;
-    loadApiOpportunities();
+    void loadApiOpportunities();
   });
   $("#api-signout").addEventListener("click", function () {
     sessionStorage.removeItem(apiTokenKey);
@@ -572,12 +586,12 @@
   });
   $("#api-prev").addEventListener("click", function () {
     apiOffset = Math.max(0, apiOffset - apiLimit);
-    loadApiOpportunities();
+    void loadApiOpportunities();
   });
   $("#api-next").addEventListener("click", function () {
     if (apiOffset + apiLimit < apiTotal) {
       apiOffset += apiLimit;
-      loadApiOpportunities();
+      void loadApiOpportunities();
     }
   });
   $("#sort-opportunities").addEventListener("click", function () {
@@ -590,7 +604,7 @@
   $("#opps-rows").addEventListener("click", function (event) {
     var detailButton = event.target.closest("[data-api-detail]");
     if (detailButton && apiMode) {
-      showApiOpportunity(detailButton.dataset.apiDetail);
+      void showApiOpportunity(detailButton.dataset.apiDetail);
       return;
     }
     var button = event.target.closest("[data-action]");
@@ -839,5 +853,5 @@
   }
   origins("#sources", D.sources);
   origins("#geography", D.geography);
-  if (apiMode) loadApiOpportunities();
+  if (apiMode) void loadApiOpportunities();
 })();

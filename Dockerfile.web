@@ -6,5 +6,7 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /srv
 COPY docs/design/demo/ /srv/public/
 
+USER 10001:10001
+
 EXPOSE 8000
 CMD ["sh", "-c", "python -m http.server ${PORT:-8000} --bind 0.0.0.0 --directory /srv/public"]

@@ -5,7 +5,7 @@ extracts grant opportunities with Gemini, checks them in code, and saves them
 to `grants.opportunities`, `grants.requirements` and `grants.documents` with
 status `needs_review`. Nothing is sent to a funder.
 
-```
+```text
 run_pipeline
   gmail_client      list labelled emails, skip those with a processed/ marker
   ingest_message    store .eml + attachments in the bucket, parse the email
@@ -16,7 +16,7 @@ run_pipeline
 ## Environment variables
 
 | Variable | Needed for | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `DATABASE_URL` | always | On Railway use the `grants_app` role, not `postgres` |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` | Gmail | Created by the auth step below |
 | `GMAIL_LABEL` | Gmail | Default `opportunities` |

@@ -65,6 +65,40 @@ def parse_amount(value: float | None, title: str) -> Decimal | None:
     return amount
 
 
+def _validate_requirements(
+    requirements: list[ExtractedRequirement], title: str, source: str
+) -> list[ExtractedRequirement]:
+    validated = []
+    for req in requirements:
+        description = req.description.strip()
+        if not description:
+            continue
+        evidence = req.evidence_text
+        if evidence and _normalize(evidence) not in source:
+            log.warning("dropping unverified requirement quote for %r", title)
+            evidence = None
+        validated.append(
+            req.model_copy(update={"description": description, "evidence_text": evidence})
+        )
+    return validated
+
+
+def _validate_opportunity(opp, title: str, source: str) -> ValidOpportunity:
+    evidence_found = bool(opp.evidence_text) and _normalize(opp.evidence_text) in source
+    if not evidence_found:
+        log.warning("evidence quote for %r not found in source; flag for review", title)
+
+    return ValidOpportunity(
+        title=title,
+        funder=(opp.funder or "").strip() or None,
+        deadline=parse_deadline(opp.deadline, title),
+        award_amount=parse_amount(opp.award_amount, title),
+        evidence_text=opp.evidence_text,
+        evidence_found=evidence_found,
+        requirements=_validate_requirements(opp.requirements, title, source),
+    )
+
+
 def validate(result: ExtractionResult, source_text: str) -> list[ValidOpportunity]:
     source = _normalize(source_text)
     seen: set[str] = set()
@@ -75,33 +109,5 @@ def validate(result: ExtractionResult, source_text: str) -> list[ValidOpportunit
         if not title or title.lower() in seen:
             continue
         seen.add(title.lower())
-
-        evidence_found = bool(opp.evidence_text) and _normalize(opp.evidence_text) in source
-        if not evidence_found:
-            log.warning("evidence quote for %r not found in source; flag for review", title)
-
-        requirements = []
-        for req in opp.requirements:
-            description = req.description.strip()
-            if not description:
-                continue
-            evidence = req.evidence_text
-            if evidence and _normalize(evidence) not in source:
-                log.warning("dropping unverified requirement quote for %r", title)
-                evidence = None
-            requirements.append(
-                req.model_copy(update={"description": description, "evidence_text": evidence})
-            )
-
-        valid.append(
-            ValidOpportunity(
-                title=title,
-                funder=(opp.funder or "").strip() or None,
-                deadline=parse_deadline(opp.deadline, title),
-                award_amount=parse_amount(opp.award_amount, title),
-                evidence_text=opp.evidence_text,
-                evidence_found=evidence_found,
-                requirements=requirements,
-            )
-        )
+        valid.append(_validate_opportunity(opp, title, source))
     return valid

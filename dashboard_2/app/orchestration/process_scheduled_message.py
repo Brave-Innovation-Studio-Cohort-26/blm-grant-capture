@@ -78,6 +78,46 @@ def _completed_ids(message_ids: list[str]) -> set[str]:
         )
 
 
+def _process_claimed_message(service, message_id: str) -> dict[str, str | int]:
+    try:
+        message = gmail_client.fetch_message(service, message_id)
+        ingested = ingest_message(message, get_storage())
+        count = process_message(ingested, WorkerSessionLocal)
+        _finish(message_id, "processed", count=count)
+        log.info("processed Gmail message %s with %d opportunities", message_id, count)
+        return {"status": "processed", "message_id": message_id, "opportunities": count}
+    except Exception as error:
+        try:
+            _finish(message_id, "failed", error=type(error).__name__)
+        except Exception:
+            log.exception("could not persist failure state for Gmail message %s", message_id)
+        log.exception("failed processing Gmail message %s", message_id)
+        raise
+
+
+def _process_page(
+    service, messages_api, page_token: str | None, label: str
+) -> tuple[dict[str, str | int] | None, str | None]:
+    response = (
+        messages_api.list(
+            userId="me",
+            q=f"label:{label}",
+            maxResults=100,
+            pageToken=page_token,
+        )
+        .execute(num_retries=3)
+    )
+    message_ids = [item["id"] for item in response.get("messages", [])]
+    completed = _completed_ids(message_ids) if message_ids else set()
+
+    for message_id in message_ids:
+        if message_id in completed or not _claim(message_id):
+            continue
+        return _process_claimed_message(service, message_id), response.get("nextPageToken")
+
+    return None, response.get("nextPageToken")
+
+
 def run_one_message() -> dict[str, str | int]:
     """Find a labelled unprocessed message and process no more than one."""
 
@@ -87,37 +127,11 @@ def run_one_message() -> dict[str, str | int]:
     page_token = None
 
     for _ in range(settings.gmail_scan_max_pages):
-        response = (
-            messages_api.list(
-                userId="me",
-                q=f"label:{settings.gmail_label}",
-                maxResults=100,
-                pageToken=page_token,
-            )
-            .execute(num_retries=3)
+        result, page_token = _process_page(
+            service, messages_api, page_token, settings.gmail_label
         )
-        message_ids = [item["id"] for item in response.get("messages", [])]
-        completed = _completed_ids(message_ids) if message_ids else set()
-
-        for message_id in message_ids:
-            if message_id in completed or not _claim(message_id):
-                continue
-            try:
-                message = gmail_client.fetch_message(service, message_id)
-                ingested = ingest_message(message, get_storage())
-                count = process_message(ingested, WorkerSessionLocal)
-                _finish(message_id, "processed", count=count)
-                log.info("processed Gmail message %s with %d opportunities", message_id, count)
-                return {"status": "processed", "message_id": message_id, "opportunities": count}
-            except Exception as error:
-                try:
-                    _finish(message_id, "failed", error=type(error).__name__)
-                except Exception:
-                    log.exception("could not persist failure state for Gmail message %s", message_id)
-                log.exception("failed processing Gmail message %s", message_id)
-                raise
-
-        page_token = response.get("nextPageToken")
+        if result is not None:
+            return result
         if not page_token:
             break
 

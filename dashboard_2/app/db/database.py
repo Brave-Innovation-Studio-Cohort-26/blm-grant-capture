@@ -11,15 +11,17 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
 
+POSTGRESQL_SCHEME = "postgresql://"
+
 
 def _normalize_database_url(database_url: str) -> str:
     """Require Supabase's transaction pooler and normalize the psycopg driver."""
 
     if database_url.startswith("postgres://"):
-        database_url = "postgresql://" + database_url.removeprefix("postgres://")
+        database_url = POSTGRESQL_SCHEME + database_url.removeprefix("postgres://")
     normalized = database_url
-    if normalized.startswith("postgresql://"):
-        normalized = "postgresql+psycopg://" + normalized.removeprefix("postgresql://")
+    if normalized.startswith(POSTGRESQL_SCHEME):
+        normalized = "postgresql+psycopg://" + normalized.removeprefix(POSTGRESQL_SCHEME)
     elif not normalized.startswith("postgresql+psycopg://"):
         raise ValueError("Database URL must be a Supabase transaction pooler URI.")
 

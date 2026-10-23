@@ -1,5 +1,7 @@
 """Read-only operational views of scheduled ingestion runs."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,11 +14,11 @@ from app.db.models import IngestionRun
 router = APIRouter(prefix="/ingestion-runs", tags=["ingestion"])
 
 
-@router.get("", response_model=IngestionRunListResponse)
+@router.get("")
 def list_ingestion_runs(
     _: AuthenticatedUser,
-    db: Session = Depends(get_db),
-    limit: int = Query(default=20, ge=1, le=100),
+    db: Annotated[Session, Depends(get_db)],
+    limit: Annotated[int, Query(default=20, ge=1, le=100)],
 ) -> IngestionRunListResponse:
     runs = db.scalars(
         select(IngestionRun)

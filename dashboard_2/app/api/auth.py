@@ -237,7 +237,7 @@ def require_authenticated_user(
 AuthenticatedUser = Annotated[dict[str, Any], Depends(require_authenticated_user)]
 
 
-@router.post("/login", response_model=AuthUserResponse)
+@router.post("/login")
 def login(
     credentials: LoginRequest,
     request: Request,
@@ -254,7 +254,7 @@ def login(
     return AuthUserResponse(id=user["id"], email=user.get("email"))
 
 
-@router.get("/me", response_model=AuthUserResponse)
+@router.get("/me")
 def current_user(user: AuthenticatedUser) -> AuthUserResponse:
     return AuthUserResponse(id=user["id"], email=user.get("email"))
 

@@ -15,7 +15,7 @@ from app.opportunities import repository
 router = APIRouter(prefix="/opportunities", tags=["opportunities"])
 
 
-@router.get("", response_model=OpportunityListResponse)
+@router.get("")
 def list_opportunities(
     _: AuthenticatedUser,
     search: str | None = Query(default=None, max_length=200),
@@ -39,7 +39,10 @@ def list_opportunities(
     )
 
 
-@router.get("/{opportunity_id}", response_model=OpportunityDetail)
+@router.get(
+    "/{opportunity_id}",
+    responses={404: {"description": "Opportunity not found"}},
+)
 def get_opportunity(
     opportunity_id: int,
     _: AuthenticatedUser,

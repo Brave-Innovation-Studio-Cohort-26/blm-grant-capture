@@ -117,7 +117,7 @@ Treat the original email and attachments as source-of-truth evidence so processi
 
 ### 6.2 Extraction and validation
 
-#### Responsibilities
+> Responsibilities
 
 - Parse email text and extract text from supported documents, including PDFs.
 - Use an LLM to produce structured grant data.
@@ -126,7 +126,7 @@ Treat the original email and attachments as source-of-truth evidence so processi
 
 Fields of interest include opportunity title, organization, funding amount, deadline, eligibility criteria, application requirements, and supporting document names.
 
-#### Design intent
+> Design intent
 
 AI produces draft intelligence for review, not final business decisions.
 

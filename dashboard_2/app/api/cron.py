@@ -18,6 +18,7 @@ def require_cron_secret(authorization: Annotated[str | None, Header()] = None) -
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Scheduled ingestion is not configured with a sufficiently long secret",
         )
+
     scheme, separator, supplied = (authorization or "").partition(" ")
     if (
         not separator

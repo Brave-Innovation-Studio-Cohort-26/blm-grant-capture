@@ -57,3 +57,18 @@ class OpportunityListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class IngestionRunResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    status: str
+    attempts: int
+    started_at: datetime | None
+    processed_at: datetime | None
+    opportunity_count: int | None
+    last_error: str | None
+
+
+class IngestionRunListResponse(BaseModel):
+    items: list[IngestionRunResponse]

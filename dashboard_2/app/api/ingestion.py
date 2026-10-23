@@ -1,7 +1,26 @@
-""" Endpoints for triggering email ingestion and processing.
-Possible Phase One endpoints:
-POST /ingestion/fetch
-POST /ingestion/{message_id}/process
-GET  /ingestion/{message_id}
-This is mostly useful for manually testing the pipeline while developing it.
- """
+"""Read-only operational views of scheduled ingestion runs."""
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.auth import AuthenticatedUser
+from app.api.schemas import IngestionRunListResponse
+from app.db.database import get_db
+from app.db.models import IngestionRun
+
+router = APIRouter(prefix="/ingestion-runs", tags=["ingestion"])
+
+
+@router.get("", response_model=IngestionRunListResponse)
+def list_ingestion_runs(
+    _: AuthenticatedUser,
+    db: Session = Depends(get_db),
+    limit: int = Query(default=20, ge=1, le=100),
+) -> IngestionRunListResponse:
+    runs = db.scalars(
+        select(IngestionRun)
+        .order_by(IngestionRun.started_at.desc().nulls_last())
+        .limit(limit)
+    )
+    return IngestionRunListResponse(items=list(runs))

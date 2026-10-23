@@ -8,7 +8,7 @@ from sqlalchemy import and_, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 
 from app.core.config import get_settings
-from app.db.database import WorkerSessionLocal
+from app.db.database import get_worker_session_factory
 from app.db.models import IngestionRun
 from app.ingestion import gmail_client
 from app.ingestion.storage import get_storage
@@ -18,8 +18,8 @@ from app.orchestration.process_message import process_message
 log = logging.getLogger(__name__)
 
 
-def _claim(message_id: str) -> bool:
-    with WorkerSessionLocal.begin() as db:
+def _claim(session_factory, message_id: str) -> bool:
+    with session_factory.begin() as db:
         db.execute(
             insert(IngestionRun)
             .values(gmail_message_id=message_id, status="pending", attempts=0)
@@ -47,13 +47,14 @@ def _claim(message_id: str) -> bool:
 
 
 def _finish(
+    session_factory,
     message_id: str,
     status: str,
     *,
     count: int | None = None,
     error: str | None = None,
 ) -> None:
-    with WorkerSessionLocal.begin() as db:
+    with session_factory.begin() as db:
         db.execute(
             update(IngestionRun)
             .where(IngestionRun.gmail_message_id == message_id)
@@ -66,8 +67,8 @@ def _finish(
         )
 
 
-def _completed_ids(message_ids: list[str]) -> set[str]:
-    with WorkerSessionLocal() as db:
+def _completed_ids(session_factory, message_ids: list[str]) -> set[str]:
+    with session_factory() as db:
         return set(
             db.scalars(
                 select(IngestionRun.gmail_message_id).where(
@@ -78,17 +79,24 @@ def _completed_ids(message_ids: list[str]) -> set[str]:
         )
 
 
-def _process_claimed_message(service, message_id: str) -> dict[str, str | int]:
+def _process_claimed_message(
+    service, session_factory, message_id: str
+) -> dict[str, str | int]:
     try:
         message = gmail_client.fetch_message(service, message_id)
         ingested = ingest_message(message, get_storage())
-        count = process_message(ingested, WorkerSessionLocal)
-        _finish(message_id, "processed", count=count)
+        count = process_message(ingested, session_factory)
+        _finish(session_factory, message_id, "processed", count=count)
         log.info("processed Gmail message %s with %d opportunities", message_id, count)
         return {"status": "processed", "message_id": message_id, "opportunities": count}
     except Exception as error:
         try:
-            _finish(message_id, "failed", error=type(error).__name__)
+            _finish(
+                session_factory,
+                message_id,
+                "failed",
+                error=type(error).__name__,
+            )
         except Exception:
             log.exception("could not persist failure state for Gmail message %s", message_id)
         log.exception("failed processing Gmail message %s", message_id)
@@ -96,7 +104,11 @@ def _process_claimed_message(service, message_id: str) -> dict[str, str | int]:
 
 
 def _process_page(
-    service, messages_api, page_token: str | None, label: str
+    service,
+    messages_api,
+    session_factory,
+    page_token: str | None,
+    label: str,
 ) -> tuple[dict[str, str | int] | None, str | None]:
     response = (
         messages_api.list(
@@ -108,12 +120,15 @@ def _process_page(
         .execute(num_retries=3)
     )
     message_ids = [item["id"] for item in response.get("messages", [])]
-    completed = _completed_ids(message_ids) if message_ids else set()
+    completed = _completed_ids(session_factory, message_ids) if message_ids else set()
 
     for message_id in message_ids:
-        if message_id in completed or not _claim(message_id):
+        if message_id in completed or not _claim(session_factory, message_id):
             continue
-        return _process_claimed_message(service, message_id), response.get("nextPageToken")
+        return (
+            _process_claimed_message(service, session_factory, message_id),
+            response.get("nextPageToken"),
+        )
 
     return None, response.get("nextPageToken")
 
@@ -122,13 +137,18 @@ def run_one_message() -> dict[str, str | int]:
     """Find a labelled unprocessed message and process no more than one."""
 
     settings = get_settings()
+    session_factory = get_worker_session_factory()
     service = gmail_client.get_service()
     messages_api = service.users().messages()
     page_token = None
 
     for _ in range(settings.gmail_scan_max_pages):
         result, page_token = _process_page(
-            service, messages_api, page_token, settings.gmail_label
+            service,
+            messages_api,
+            session_factory,
+            page_token,
+            settings.gmail_label,
         )
         if result is not None:
             return result

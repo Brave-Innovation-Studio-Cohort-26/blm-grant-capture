@@ -13,7 +13,7 @@ import sys
 from sqlalchemy import select
 
 from app.core.logging import setup_logging
-from app.db.database import SessionLocal
+from app.db.database import get_api_session_factory
 from app.db.models import Opportunity
 from app.screening import profile
 from app.screening.gate import screen
@@ -27,7 +27,7 @@ def main() -> None:
     setup_logging()
     ids = [int(a) for a in sys.argv[1:]]
 
-    with SessionLocal() as db:
+    with get_api_session_factory()() as db:
         stmt = select(Opportunity).order_by(Opportunity.opportunity_id)
         if ids:
             stmt = stmt.where(Opportunity.opportunity_id.in_(ids))

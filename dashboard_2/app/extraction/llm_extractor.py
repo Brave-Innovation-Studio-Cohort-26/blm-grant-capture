@@ -1,9 +1,12 @@
-"""Sends extracted source text to Gemini for structured grant information."""
+"""Sends extracted text to Gemini or a local Ollama model for structured data."""
 
 from __future__ import annotations
 
+import json
 import logging
 import time
+import urllib.error
+import urllib.request
 from functools import lru_cache
 from typing import TypeVar
 
@@ -45,27 +48,73 @@ def _call_gemini(system: str, prompt: str, schema: type[BaseModel]) -> str:
             contents=prompt,
             config=config,
         )
-    except errors.APIError as e:
-        if e.code in RETRYABLE_CODES:
-            raise RetryableError(str(e)) from e
+    except errors.APIError as error:
+        if error.code in RETRYABLE_CODES:
+            raise RetryableError(str(error)) from error
         raise
     return response.text or ""
 
 
+def _call_ollama(system: str, prompt: str, schema: type[BaseModel]) -> str:
+    settings = get_settings()
+    body = {
+        "model": settings.ollama_model,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": prompt},
+        ],
+        "format": schema.model_json_schema(),
+        "stream": False,
+        "options": {"temperature": 0, "num_ctx": settings.ollama_context},
+    }
+    request = urllib.request.Request(
+        f"{settings.ollama_url.rstrip('/')}/api/chat",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=settings.ollama_timeout) as response:
+            return json.load(response)["message"]["content"]
+    except urllib.error.HTTPError as error:
+        if error.code in RETRYABLE_CODES:
+            raise RetryableError(f"Ollama HTTP {error.code}") from error
+        raise RuntimeError(
+            f"Ollama HTTP {error.code}: {error.read().decode(errors='replace')}"
+        ) from error
+    except urllib.error.URLError as error:
+        raise RuntimeError(
+            f"cannot reach Ollama at {settings.ollama_url} ({error.reason}); "
+            "is `ollama serve` running?"
+        ) from error
+
+
 def generate_json(system: str, prompt: str, schema: type[T]) -> T:
-    """Ask Gemini for JSON matching `schema`, retrying temporary failures."""
+    """Ask the configured LLM for JSON matching `schema`, retrying temporary failures."""
+
+    provider = get_settings().llm_provider
+    call = _call_ollama if provider == "ollama" else _call_gemini
 
     for attempt in range(1, ATTEMPTS + 1):
         try:
-            return schema.model_validate_json(_call_gemini(system, prompt, schema))
-        except (RetryableError, ValidationError) as e:
+            return schema.model_validate_json(call(system, prompt, schema))
+        except (RetryableError, ValidationError) as error:
             if attempt == ATTEMPTS:
                 raise
             wait = 5 * 2**attempt
-            log.warning("Gemini attempt %d failed (%s); retrying in %ds", attempt, e, wait)
+            log.warning(
+                "%s attempt %d failed (%s); retrying in %ds",
+                provider,
+                attempt,
+                error,
+                wait,
+            )
             time.sleep(wait)
     raise AssertionError("unreachable")
 
 
 def extract_opportunities(source_text: str, parser_hints: list) -> ExtractionResult:
-    return generate_json(SYSTEM_INSTRUCTION, build_prompt(source_text, parser_hints), ExtractionResult)
+    return generate_json(
+        SYSTEM_INSTRUCTION,
+        build_prompt(source_text, parser_hints),
+        ExtractionResult,
+    )

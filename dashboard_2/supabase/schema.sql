@@ -178,7 +178,8 @@ REVOKE ALL PRIVILEGES ON TABLE
     grants.ingestion_runs
     FROM grants_api;
 GRANT SELECT
-    ON TABLE grants.opportunities, grants.requirements, grants.documents
+    ON TABLE grants.opportunities, grants.requirements, grants.documents,
+             grants.ingestion_runs
     TO grants_api;
 
 REVOKE ALL PRIVILEGES ON SEQUENCE
@@ -194,7 +195,7 @@ GRANT USAGE, SELECT, UPDATE
     TO grants_app;
 
 -- Supabase enables RLS on tables created in the SQL editor. The API connects
--- as grants_api and the cron worker as grants_app, not as browser roles.
+-- as grants_api and the Vercel Cron handler as grants_app, not as browser roles.
 ALTER TABLE grants.opportunities ENABLE ROW LEVEL SECURITY;
 ALTER TABLE grants.requirements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE grants.documents ENABLE ROW LEVEL SECURITY;
@@ -269,6 +270,16 @@ BEGIN
           AND policyname = 'grants_api_read_access'
     ) THEN
         CREATE POLICY grants_api_read_access ON grants.documents
+            FOR SELECT TO grants_api USING (true);
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'grants'
+          AND tablename = 'ingestion_runs'
+          AND policyname = 'grants_api_read_access'
+    ) THEN
+        CREATE POLICY grants_api_read_access ON grants.ingestion_runs
             FOR SELECT TO grants_api USING (true);
     END IF;
 END

@@ -116,6 +116,21 @@
       </div>
     </section>
 
+    <section class="card card-pad ingestion-panel" id="ingestion-status" aria-labelledby="ingestion-title" hidden>
+      <div class="card-head">
+        <p class="ts-overline">PIPELINE OPERATIONS</p>
+        <h2 class="ts-title-lg" id="ingestion-title">Ingestion activity</h2>
+        <p class="ts-small">Recent scheduled worker runs and message outcomes.</p>
+      </div>
+      <div class="table-scroll">
+        <table class="ingestion-table">
+          <thead><tr><th scope="col">Status</th><th scope="col">Started</th><th scope="col">Attempts</th><th scope="col">Opportunities</th><th scope="col">Last error</th></tr></thead>
+          <tbody id="ingestion-runs-rows"></tbody>
+        </table>
+      </div>
+      <output class="api-list-state" id="ingestion-runs-state" aria-live="polite"></output>
+    </section>
+
     <section class="stack-lg" id="organization-profile" aria-labelledby="profile-title">
       <div class="section-heading"><div class="titles"><p class="ts-overline">STANDARDIZED GRANT INFORMATION</p><h2 class="ts-section" id="profile-title">Brave Like Me Foundation</h2></div><div class="profile-actions"><p class="scope">EIN <span class="mono">92-1218185</span></p><button class="btn btn-outline" id="copy-standard-profile" type="button">Copy application profile</button></div></div>
       <article class="card card-pad profile-mission"><div class="card-head"><h3 class="ts-title">Mission statement</h3></div><p id="mission-statement">At Brave Like Me, we don’t believe in impossibilities. We believe in brave-possibilities. We possess big dreams, bold ideas and an unwavering drive to make them a reality for children with Complex Medical Conditions and their families. We might not always get it on the first try, but we’ll never stop figuring out how to make it happen. We bring our mission to life through our three main pillars of experiences: Brave Friends, Brave Pets and Brayden's Books.</p></article>
@@ -165,7 +180,7 @@
           </thead>
           <tbody id="opps-rows"></tbody>
         </table>
-        <output class="api-list-state" id="api-list-state" aria-live="polite" hidden></output>
+        <div class="api-list-state" id="api-list-state" role="status" aria-live="polite" hidden></div>
         <div class="api-pagination" id="api-pagination" hidden>
           <button class="btn btn-outline" id="api-prev" type="button">Previous</button>
           <span id="api-page-label"></span>

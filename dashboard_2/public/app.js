@@ -28,9 +28,9 @@
   var apiTotal = 0;
   var apiLoading = false;
   var apiError = "";
-  var apiNeedsToken = false;
-  var apiTokenKey = "blm-grant-api-token";
-  var apiToken = apiMode ? sessionStorage.getItem(apiTokenKey) || "" : "";
+  var apiNeedsLogin = false;
+  var ingestionRuns = [];
+  var ingestionRunsError = "";
   var apiRequestNumber = 0;
   var searchTimer;
   class ApiResponseError extends TypeError {}
@@ -276,14 +276,12 @@
       return;
     }
     if (apiError) {
-      if (apiNeedsToken) {
-        state.innerHTML = '<p>' + esc(apiError) + '</p><form id="api-signin" class="api-signin"><label for="api-access-token">Dashboard access token</label><input id="api-access-token" name="token" type="password" autocomplete="current-password" required><button class="btn btn-primary" type="submit">Sign in</button></form>';
+      if (apiNeedsLogin) {
+        state.innerHTML = '<p>' + esc(apiError) + '</p><form id="api-signin" class="api-signin"><label for="api-email">Email</label><input id="api-email" name="email" type="email" autocomplete="username" required><label for="api-password">Password</label><input id="api-password" name="password" type="password" autocomplete="current-password" required><button class="btn btn-primary" type="submit">Sign in</button></form>';
         $("#api-signin").addEventListener("submit", function (event) {
           event.preventDefault();
-          apiToken = new FormData(event.currentTarget).get("token").trim();
-          sessionStorage.setItem(apiTokenKey, apiToken);
-          apiOffset = 0;
-          void loadApiOpportunities();
+          var credentials = new FormData(event.currentTarget);
+          void signIn(credentials.get("email"), credentials.get("password"));
         });
         return;
       }
@@ -312,14 +310,42 @@
 
   function handleUnauthorizedList(response) {
     if (response.status !== 401) return false;
-    apiNeedsToken = true;
-    apiError = apiToken ? "That access token was not accepted. Please try again." : "Sign in with the private preview access token.";
-    apiToken = "";
-    sessionStorage.removeItem(apiTokenKey);
+    apiNeedsLogin = true;
+    apiError = "Sign in with your organization account to view live grant data.";
     opportunities = [];
     apiTotal = 0;
+    ingestionRuns = [];
+    ingestionRunsError = "Sign in to view ingestion history.";
     $("#api-signout").hidden = true;
     return true;
+  }
+
+  async function signIn(email, password) {
+    apiLoading = true;
+    apiError = "";
+    renderApiOpportunities();
+    try {
+      var response = await fetch(apiBase + "/auth/login", {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email, password: password })
+      });
+      if (response.status === 401) throw new Error("Email or password is incorrect.");
+      if (!response.ok) throw new Error("Sign-in failed (HTTP " + response.status + ").");
+      var user = await response.json();
+      if (typeof user.id !== "string") throw new ApiResponseError("The sign-in response was incomplete.");
+      apiNeedsLogin = false;
+      apiOffset = 0;
+      apiError = "";
+      await loadApiOpportunities();
+    } catch (error) {
+      apiNeedsLogin = true;
+      apiError = isApiConnectionError(error) ? "Could not reach the sign-in service." : error.message;
+    } finally {
+      apiLoading = false;
+      renderApiOpportunities();
+    }
   }
 
   async function loadApiOpportunities() {
@@ -342,11 +368,12 @@
     var status = $("#api-status-filter").value;
     if (status) params.set("status", status);
     try {
-      var headers = { Accept: "application/json" };
-      if (apiToken) headers.Authorization = "Bearer " + apiToken;
-      var response = await fetch(apiBase + "/opportunities?" + params.toString(), { headers: headers });
+      var response = await fetch(apiBase + "/opportunities?" + params.toString(), {
+        credentials: "include",
+        headers: { Accept: "application/json" }
+      });
       if (handleUnauthorizedList(response)) return;
-      if (response.status === 503) throw new Error("Private API access is not configured. Ask the administrator to set API_ACCESS_TOKEN.");
+      if (response.status === 503) throw new Error("Authentication or database access is not configured. Contact the administrator.");
       if (!response.ok) throw new Error("The API returned HTTP " + response.status + ".");
       var payload = await response.json();
       if (!Array.isArray(payload.items) || typeof payload.total !== "number") {
@@ -364,8 +391,9 @@
         };
       });
       apiTotal = payload.total;
-      apiNeedsToken = false;
+      apiNeedsLogin = false;
       $("#api-signout").hidden = false;
+      void loadApiIngestionRuns();
     } catch (error) {
       if (requestNumber !== apiRequestNumber) return;
       apiError = isApiConnectionError(error)
@@ -380,6 +408,56 @@
     }
   }
 
+  function renderApiIngestionRuns() {
+    var state = $("#ingestion-runs-state");
+    var rows = $("#ingestion-runs-rows");
+    if (ingestionRunsError) {
+      state.textContent = ingestionRunsError;
+      rows.replaceChildren();
+      return;
+    }
+    if (!ingestionRuns.length) {
+      state.textContent = "No ingestion runs have been recorded yet.";
+      rows.replaceChildren();
+      return;
+    }
+    state.textContent = "";
+    rows.innerHTML = ingestionRuns.map(function (run) {
+      var status = apiStatusLabel(run.status);
+      var started = run.started_at ? new Date(run.started_at).toLocaleString() : "Not started";
+      var count = run.opportunity_count == null ? "—" : String(run.opportunity_count);
+      return "<tr><td><span class=\"status" + (run.status === "failed" ? " is-error" : "") + "\">" + esc(status) +
+        "</span></td><td>" + esc(started) + "</td><td>" + esc(run.attempts) + "</td><td>" + esc(count) +
+        "</td><td class=\"run-error\">" + esc(run.last_error || "—") + "</td></tr>";
+    }).join("");
+  }
+
+  async function loadApiIngestionRuns() {
+    if (!apiMode || apiNeedsLogin) return;
+    ingestionRunsError = "";
+    try {
+      var response = await fetch(apiBase + "/ingestion-runs?limit=20", {
+        credentials: "include",
+        headers: { Accept: "application/json" }
+      });
+      if (response.status === 401) {
+        handleUnauthorizedList(response);
+        renderApiIngestionRuns();
+        renderApiOpportunities();
+        return;
+      }
+      if (!response.ok) throw new Error("Could not load ingestion runs (HTTP " + response.status + ").");
+      var payload = await response.json();
+      if (!Array.isArray(payload.items)) throw new ApiResponseError("The ingestion-run response was invalid.");
+      ingestionRuns = payload.items;
+    } catch (error) {
+      ingestionRunsError = isApiConnectionError(error)
+        ? "Could not reach the ingestion status API."
+        : error.message;
+    }
+    renderApiIngestionRuns();
+  }
+
   async function showApiOpportunity(opportunityId) {
     var dialog = $("#opportunity-detail-dialog");
     $("#detail-title").textContent = "Loading opportunity…";
@@ -391,15 +469,14 @@
     $("#detail-documents").replaceChildren();
     dialog.showModal();
     try {
-      var headers = { Accept: "application/json" };
-      if (apiToken) headers.Authorization = "Bearer " + apiToken;
-      var response = await fetch(apiBase + "/opportunities/" + encodeURIComponent(opportunityId), { headers: headers });
+      var response = await fetch(apiBase + "/opportunities/" + encodeURIComponent(opportunityId), {
+        credentials: "include",
+        headers: { Accept: "application/json" }
+      });
       if (response.status === 401) {
-        sessionStorage.removeItem(apiTokenKey);
-        apiToken = "";
-        apiNeedsToken = true;
-        $("#api-signout").hidden = true;
+        handleUnauthorizedList(response);
         dialog.close();
+        renderApiIngestionRuns();
         void loadApiOpportunities();
         return;
       }
@@ -432,14 +509,24 @@
 
   function configureApiMode() {
     if (!apiMode) return;
+    ingestionRunsError = "Sign in to view recent ingestion activity.";
+    renderApiIngestionRuns();
     $(".demo-badge").textContent = "LIVE OPPORTUNITIES";
     $(".snapshot").textContent = "Supabase · live";
-    $(".disclosure span").textContent = "The opportunities list and details below are live from Supabase. Other dashboard metrics and workflows remain illustrative demo data.";
-    $("#data-sources").textContent = "Opportunity records below are read from Supabase through the API. Fit scoring, applications, calendar, and analytics remain illustrative and are not connected to live records.";
+    $(".disclosure span").textContent = "Opportunity records and ingestion status are live. Demo-only metrics and workflows are hidden in live mode.";
+    $("#data-sources").textContent = "Grant opportunities and ingestion runs are read from Supabase through authenticated API routes. Application tracking and analytics are not connected to live data.";
     $("#opps-title > span:first-child").textContent = "Grant opportunities";
-    $("#opportunities-subtitle").textContent = "Live Supabase records · Search and filter opportunities, then open a record for details.";
+    $("#opportunities-subtitle").textContent = "Live records · Search and filter opportunities, then open a record for details.";
     $("#api-status-filter-wrap").hidden = false;
-    $("#api-signout").hidden = !apiToken;
+    $("#api-signout").hidden = true;
+    $("#ingestion-status").hidden = false;
+    $(".top-numbers").hidden = true;
+    $("#applications-workspace").hidden = true;
+    $("#archive-workspace").hidden = true;
+    $("#deadline-calendar").hidden = true;
+    $("#analytics").hidden = true;
+    $(".nav-item[href='#applications-workspace']").parentElement.hidden = true;
+    $(".nav-item[href='#analytics']").parentElement.hidden = true;
     $("#sort-opportunities").hidden = true;
     $("#add-opportunity").hidden = true;
     $("#opportunities-reasoning").hidden = true;
@@ -447,8 +534,8 @@
     $("#api-list-state").hidden = false;
     $("#api-pagination").hidden = false;
     $(".table").classList.add("is-api");
-    $(".data-note > p").textContent = "Opportunity list and details are live from Supabase. Other dashboard metrics remain illustrative demo data.";
-    $(".data-note .mono").textContent = "LIVE OPPORTUNITIES / DEMO ANALYTICS";
+    $(".data-note > p").textContent = "Opportunity records and ingestion activity are live; demo-only analytics and application workflows are hidden.";
+    $(".data-note .mono").textContent = "LIVE OPPORTUNITIES / LIVE INGESTION";
     $("#opps-head-row").innerHTML = "<th scope=\"col\">Grant / funder</th><th scope=\"col\">Apply by</th><th scope=\"col\">Award</th><th scope=\"col\">Review status</th><th scope=\"col\">Details</th>";
     $(".table").setAttribute("aria-label", "Live grant opportunities");
     $("#opps-rows").classList.add("is-api");
@@ -595,14 +682,28 @@
     void loadApiOpportunities();
   });
   $("#api-signout").addEventListener("click", function () {
-    sessionStorage.removeItem(apiTokenKey);
-    apiToken = "";
-    opportunities = [];
-    apiTotal = 0;
-    apiNeedsToken = true;
-    apiError = "Sign in with the private preview access token.";
-    renderApiOpportunities();
-    $("#api-signout").hidden = true;
+    void (async function () {
+      var logoutError = "";
+      try {
+        var response = await fetch(apiBase + "/auth/logout", {
+          method: "POST",
+          credentials: "include",
+          headers: { Accept: "application/json" }
+        });
+        if (!response.ok) logoutError = "The server could not revoke the session (HTTP " + response.status + ").";
+      } catch (error) {
+        logoutError = isApiConnectionError(error) ? "Could not reach the sign-out service." : error.message;
+      }
+      opportunities = [];
+      apiTotal = 0;
+      ingestionRuns = [];
+      apiNeedsLogin = true;
+      apiError = logoutError || "You have signed out.";
+      ingestionRunsError = "Sign in to view ingestion history.";
+      renderApiOpportunities();
+      renderApiIngestionRuns();
+      $("#api-signout").hidden = true;
+    })();
   });
   $("#api-prev").addEventListener("click", function () {
     apiOffset = Math.max(0, apiOffset - apiLimit);

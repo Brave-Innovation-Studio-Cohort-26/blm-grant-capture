@@ -1,6 +1,7 @@
 """Settings loaded from dashboard_2/.env locally or deployment secrets."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -9,10 +10,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    api_database_url: str
-    worker_database_url: str
-    api_access_token: str | None = None
+    api_database_url: str | None = None
+    worker_database_url: str | None = None
+    supabase_url: str | None = None
+    supabase_anon_key: str | None = None
     cron_secret: str | None = None
+    auth_cookie_secure: bool = True
     cors_origins: str = (
         "http://127.0.0.1:8001,http://localhost:8001,http://[::1]:8001"
     )
@@ -25,6 +28,11 @@ class Settings(BaseSettings):
 
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.5-flash"
+    llm_provider: Literal["gemini", "ollama"] = "gemini"
+    ollama_url: str = "http://localhost:11434"
+    ollama_model: str = "llama3.1:8b"
+    ollama_context: int = 32768
+    ollama_timeout: int = 1800
 
     supabase_storage_bucket: str | None = None
     supabase_s3_endpoint: str | None = None

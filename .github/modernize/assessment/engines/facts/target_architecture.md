@@ -50,19 +50,19 @@ The external boundary is intentionally narrow: source email and attachments ente
 ### API and access boundaries
 
 - **`grant-pipeline`:** Provides processing-oriented ingestion, opportunity, and health APIs, with less emphasis on dashboard authentication.
-- **`ez-dev-ui`:** Provides a protected, read-only FastAPI boundary for dashboard queries using `API_ACCESS_TOKEN`; the cron worker is separately protected by `CRON_SECRET`.
-- **Target:** Keep dashboard reads and worker ingestion on separate API paths. Browser clients must not connect directly to privileged database or storage layers. Keep dashboard and cron credentials distinct and server-side.
+- **`ez-dev-ui` starting point:** Provides a protected, read-only FastAPI boundary for dashboard queries using a shared `API_ACCESS_TOKEN`; its Vercel cron worker is separately protected by `CRON_SECRET`.
+- **Target:** Replace the shared preview token with individual Supabase Auth accounts. Store access and refresh tokens in `HttpOnly`, `SameSite=Strict` cookies, use `Secure` cookies in production, and do not expose a public worker route from the dashboard API. Browser clients must not connect directly to privileged database or storage layers.
 
 ### Ingestion and processing
 
 - **`grant-pipeline`:** Gmail ingestion fetches labeled messages, stores raw email and attachments, and passes messages to the processing orchestration. Its model is suited to backend processing and does not inherently impose a single-message execution cap.
-- **`ez-dev-ui`:** Adds scheduled, bounded processing, including a one-message cap for Vercel/Hobby execution, together with run-state tracking, retries, and stale-run recovery.
-- **Target:** Retain the pipeline orchestration and extraction engine, while adding idempotency, observable run state, retry-safe processing, and environment-appropriate work limits. A one-message cap is appropriate for tightly bounded serverless plans; other worker deployments should use explicit limits appropriate to their runtime.
+- **`ez-dev-ui` starting point:** Adds scheduled, bounded processing, including a one-message cap for Vercel/Hobby execution, together with run-state tracking, retries, and stale-run recovery.
+- **Target:** Retain the pipeline orchestration and extraction engine, while adding idempotency, observable run state, retry-safe processing, and environment-appropriate work limits. Run the bounded job in a separate Railway cron worker; retain the one-message-per-invocation cap and tune the schedule for its runtime and provider limits.
 
 ### Extraction stack
 
 - **`grant-pipeline`:** Provides the processing stack in `app/extraction` (PDF and text extraction, LLM prompts, and validation), `app/evaluation` (scoring and metrics), `app/screening` (profiles and gates), and `app/opportunities` (service and repository abstractions).
-- **`ez-dev-ui`:** Reuses the same extraction flow but emphasizes controlled invocation behind a bounded worker.
+- **`ez-dev-ui`:** Reuses the same extraction flow but emphasizes controlled invocation behind a bounded worker. The target implementation preserves both Gemini production extraction and the local Ollama option for development/testing.
 - **Target:** Keep the extraction, evaluation, screening, and opportunity-domain components as the processing core; add execution controls and observability around them rather than duplicating their logic.
 
 ### Deployment and storage
@@ -76,11 +76,12 @@ The external boundary is intentionally narrow: source email and attachments ente
 ```mermaid
 flowchart TD
     Gmail["Gmail / grant mailbox"]
-    Worker["Scheduled, bounded worker"]
+    Worker["Separate Railway cron worker<br/>one message per run"]
     Ingestion["Email fetcher / ingestion<br/>List labeled messages<br/>Download raw email and attachments"]
     Processing["Extraction pipeline<br/>Parse email, text, and PDFs<br/>Run LLM extraction and validation<br/>Normalize grant data"]
     DB[("PostgreSQL · canonical grants schema<br/>grants.opportunities<br/>grants.requirements · grants.documents<br/>grants.ingestion_runs")]
     API["Dashboard API<br/>Authenticated, read-only access"]
+    Auth["Supabase Auth<br/>Individual user sessions"]
     UI["Browser dashboard<br/>Review and monitoring"]
     LLM["AI extraction provider"]
     Storage[("Private object storage<br/>Raw .eml files and attachments")]
@@ -92,10 +93,11 @@ flowchart TD
     Processing <--> LLM
     Processing --> DB
     DB --> API
+    Auth --> API
     API --> UI
 ```
 
-The worker owns mailbox access, ingestion, processing, and database writes. The dashboard API exposes only the read operations needed for opportunity review and operational visibility. Browser clients never receive database credentials or direct access to private source artifacts. The worker's execution cap is set for its hosting environment; deployments subject to Vercel/Hobby limits should process no more than one message per invocation.
+The worker owns mailbox access, ingestion, processing, and database writes. It runs as a separate Railway cron service, not as a public API route, and processes one message per invocation. The Vercel dashboard/API exposes only authenticated read operations for opportunity review and operational visibility. Individual Supabase Auth sessions are stored in `HttpOnly`, `SameSite=Strict` cookies (`Secure` in production). Browser clients never receive database credentials, Auth tokens, or direct access to private source artifacts.
 
 ## 6. Components and Responsibilities
 
@@ -107,7 +109,7 @@ The worker owns mailbox access, ingestion, processing, and database writes. The 
 - Find relevant labeled messages and skip messages already processed.
 - Preserve raw email, attachments, and normalized message metadata.
 - Associate stored artifacts with the source message and ingestion run.
-- Enforce an explicit per-invocation processing cap; use a one-message cap for Vercel/Hobby cron execution.
+- Enforce an explicit per-invocation processing cap; the Railway worker processes one message per invocation.
 
 #### Design intent
 
@@ -115,7 +117,7 @@ Treat the original email and attachments as source-of-truth evidence so processi
 
 ### 6.2 Extraction and validation
 
-> Responsibilities
+#### Responsibilities
 
 - Parse email text and extract text from supported documents, including PDFs.
 - Use an LLM to produce structured grant data.
@@ -124,7 +126,7 @@ Treat the original email and attachments as source-of-truth evidence so processi
 
 Fields of interest include opportunity title, organization, funding amount, deadline, eligibility criteria, application requirements, and supporting document names.
 
-> Design intent
+#### Design intent
 
 AI produces draft intelligence for review, not final business decisions.
 
@@ -147,19 +149,19 @@ Private object storage holds raw `.eml` files and attachments. Stored records sh
 
 ### 6.5 Dashboard API and UI
 
-The API provides protected, read-only access using a server-side dashboard credential (`API_ACCESS_TOKEN`) for:
+The API provides authenticated, read-only access for:
 
 - Opportunity list and detail views.
 - Filtering and search, including award-related filters where supported.
 - Operational health and completed-run visibility.
 
-The browser dashboard calls the API rather than querying PostgreSQL directly. Worker-only operations are exposed separately and protected with `CRON_SECRET`. Both secrets remain server-side; worker credentials and write access are never made available to browser clients.
+The browser dashboard calls the API rather than querying PostgreSQL directly. Individual users authenticate through Supabase Auth. The API validates their session and stores access and refresh tokens in `HttpOnly` cookies; refresh is handled server-side. The API process uses only the read-only database role. Worker credentials and write access remain exclusive to the separate Railway worker.
 
 ## 7. Runtime Flows
 
 ### 7.1 Ingestion and processing
 
-1. A scheduled worker scans the mailbox or configured Gmail label.
+1. The separate Railway cron worker scans the mailbox or configured Gmail label.
 2. It identifies eligible messages, checks idempotency state, and applies the configured per-run processing cap.
 3. It records an ingestion run and stores the raw message and attachments privately.
 4. It parses email content and supported documents.
@@ -180,45 +182,62 @@ The browser dashboard calls the API rather than querying PostgreSQL directly. Wo
 
 ### 8.1 `grant-pipeline` direction
 
-- Railway-hosted Python service.
+- Railway-hosted Python cron service, separate from the dashboard API.
 - Docker-based runtime with scheduled or cron-style execution.
 - Object storage for raw `.eml` and attachment retention.
 - PostgreSQL for structured persistence.
 
 **Strengths:** A straightforward operational model with direct control of the backend processing pipeline.
 
-**Trade-offs:** The backend service alone is not a complete product-oriented dashboard. It is less focused on external dashboard authentication, explicit read/write role separation, and bounded single-message execution.
+**Trade-offs:** The backend service alone is not a complete product-oriented dashboard. It is less focused on user-facing authentication and dashboard access.
 
 ### 8.2 `ez-dev-ui` direction
 
-- Vercel-hosted dashboard and API.
+- Vercel-hosted static dashboard and read-only API.
 - Supabase for PostgreSQL and private storage.
-- Cron-triggered worker with bounded execution (one message per run for Vercel/Hobby limits).
-- Read-only dashboard API protected by `API_ACCESS_TOKEN`; cron path protected separately by `CRON_SECRET`.
-- Explicit separation between dashboard access and ingestion execution.
+- Individual user authentication through Supabase Auth.
+- Vercel Cron invokes an authenticated API handler for bounded one-message runs.
+- Separate read-only API and write-capable ingestion database credentials are
+  configured as server-side Vercel environment variables.
+- This is the self-contained `dashboard_2` fallback deployment; it requires no
+  Railway service.
 
 **Strengths:** Product-oriented dashboard deployment, clearer access boundaries, and controlled worker behavior.
 
-**Trade-offs:** Bounded platform execution may limit throughput, and the split deployment adds operational complexity.
+**Trade-offs:** Bounded Vercel execution and schedule limits may constrain
+throughput; the fallback runs ingestion in the same hosting platform as the
+dashboard rather than in a separate backend service.
 
 ### 8.3 Recommended deployment
 
-Keep the pipeline as a backend worker with explicit run state, idempotency, and bounded execution. Deploy the dashboard as a separate, read-only application layer. Use one canonical grants schema in PostgreSQL and private object storage for raw artifacts, with a consistent shared storage design between the worker and dashboard/API deployment. Railway can host the worker while Vercel and Supabase provide the dashboard/API, database, and private storage; equivalent services are acceptable if they preserve the same trust boundaries. Apply a one-message-per-run cap when the worker runs within Vercel/Hobby limits.
+The recommended primary deployment keeps the pipeline in a separate Railway
+backend worker with explicit run state, idempotency, and bounded one-message
+invocations. The `dashboard_2` fallback instead runs the bounded worker through
+the authenticated Vercel Cron route, so the dashboard and ingestion require no
+Railway deployment. Both deployment choices use one canonical grants schema in
+Supabase PostgreSQL and private Supabase Storage for raw artifacts. Provision
+dashboard users individually through Supabase Auth; use `HttpOnly`,
+`SameSite=Strict`, `Secure` production cookies. Keep `grants_api` read
+credentials separate from `grants_app` write credentials and expose neither to
+the browser.
 
 ## 9. Security and Operational Requirements
 
 - Keep raw mail and attachments in private storage.
 - Never expose database credentials to browser code.
 - Use separate database roles for worker writes and dashboard reads.
-- Protect dashboard API access with `API_ACCESS_TOKEN`.
-- Protect scheduled or cron-triggered worker endpoints with the separate `CRON_SECRET`.
-- Keep both credentials server-side and separate from each other and from database credentials.
+- Authenticate dashboard users individually with Supabase Auth; do not use a shared preview token as user identity.
+- Keep access and refresh tokens in `HttpOnly`, `SameSite=Strict` cookies; require `Secure` cookies in production.
+- Protect the Vercel Cron route with a randomly generated `CRON_SECRET`; never
+  allow unauthenticated ingestion requests.
+- Keep API and worker credentials separate, even when both are stored in the
+  same Vercel project environment for the standalone fallback.
 - Enforce read-only behavior at the dashboard API and database-role boundaries.
 - Make retries and reprocessing idempotent.
 - Track run status, failures, and retries; do not silently mark failed processing as successful.
 - Preserve source-message and attachment references for auditability.
 - Treat extracted AI output as a candidate record subject to validation and human review.
-- Bound worker execution to the hosting plan and account for mailbox, AI-provider, storage, and hosting rate limits; use a one-message cap on Vercel/Hobby.
+- Bound worker execution to one message per run and account for mailbox, AI-provider, storage, and hosting rate limits.
 
 ## 10. Risks and Constraints
 
@@ -239,4 +258,4 @@ The Grant Capture System is a grant-intelligence pipeline with a separate review
 4. Persist normalized grant records and ingestion history.
 5. Expose completed records through a protected, read-only dashboard API.
 
-The target combines the `grant-pipeline` processing core with the `ez-dev-ui` operational controls: private storage, run tracking, idempotency, explicit credential boundaries, bounded worker execution, and a separate dashboard layer.
+The target combines the `grant-pipeline` processing core with the `ez-dev-ui` operational controls: private storage, run tracking, idempotency, explicit credential boundaries, individual user authentication, a separate bounded Railway worker, and an authenticated read-only dashboard layer.

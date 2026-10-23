@@ -8,7 +8,7 @@ from app.api.schemas import (
     OpportunityListResponse,
     OpportunityStatus,
 )
-from app.api.auth import require_api_token
+from app.api.auth import AuthenticatedUser
 from app.db.database import get_db
 from app.opportunities import repository
 
@@ -17,11 +17,11 @@ router = APIRouter(prefix="/opportunities", tags=["opportunities"])
 
 @router.get("", response_model=OpportunityListResponse)
 def list_opportunities(
+    _: AuthenticatedUser,
     search: str | None = Query(default=None, max_length=200),
     status: OpportunityStatus | None = None,
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    _: None = Depends(require_api_token),
     db: Session = Depends(get_db),
 ) -> OpportunityListResponse:
     items, total = repository.list_opportunities(
@@ -42,7 +42,7 @@ def list_opportunities(
 @router.get("/{opportunity_id}", response_model=OpportunityDetail)
 def get_opportunity(
     opportunity_id: int,
-    _: None = Depends(require_api_token),
+    _: AuthenticatedUser,
     db: Session = Depends(get_db),
 ) -> OpportunityDetail:
     opportunity = repository.get_opportunity(db, opportunity_id)

@@ -18,7 +18,7 @@ router = APIRouter(prefix="/ingestion-runs", tags=["ingestion"])
 def list_ingestion_runs(
     _: AuthenticatedUser,
     db: Annotated[Session, Depends(get_db)],
-    limit: Annotated[int, Query(default=20, ge=1, le=100)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> IngestionRunListResponse:
     runs = db.scalars(
         select(IngestionRun)

@@ -1,8 +1,39 @@
 (function () {
   var D = window.FIXTURE;
   var $ = function (s) { return document.querySelector(s); };
-  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); };
+  var esc = function (s) {
+    return String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+  };
   var storageKey = "brave-like-me-workspace-v1";
+  var queryParams = new URLSearchParams(window.location.search);
+  var apiMode = queryParams.get("api") !== "0";
+  function resolveApiBase() {
+    var configuredBase = window.GRANT_API_BASE || "http://127.0.0.1:8000/api";
+    var url = new URL(configuredBase, window.location.origin);
+    var localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
+    var localDevelopment = window.location.protocol === "http:"
+      && localHosts.has(window.location.hostname)
+      && localHosts.has(url.hostname);
+    if (url.username || url.password || url.search || url.hash
+      || (url.protocol !== "https:" && !localDevelopment)) {
+      return "";
+    }
+    var href = url.href;
+    while (href.endsWith("/")) href = href.slice(0, -1);
+    return href;
+  }
+  var apiBase = resolveApiBase();
+  var apiLimit = 10;
+  var apiOffset = 0;
+  var apiTotal = 0;
+  var apiLoading = false;
+  var apiError = "";
+  var apiNeedsLogin = false;
+  var ingestionRuns = [];
+  var ingestionRunsError = "";
+  var apiRequestNumber = 0;
+  var searchTimer;
+  class ApiResponseError extends TypeError {}
   var stages = ["Planning", "Drafting", "Submitted", "Awarded", "Declined"];
   var topicGroups = [
     ["children", "child", "pediatric", "paediatric"],
@@ -64,9 +95,16 @@
     normalized.outsideNetwork = Boolean(normalized.outsideNetwork);
     return normalizeAssets(normalizeAwards(normalizeDates(normalized)));
   }
-  var opportunities = stored && Array.isArray(stored.opportunities) ? stored.opportunities.map(normalizeOpportunity) : D.opportunities.map(normalizeOpportunity);
-  var applications = stored && Array.isArray(stored.applications) ? stored.applications : [];
-  var archivedApplications = stored && Array.isArray(stored.archivedApplications) ? stored.archivedApplications : [];
+  function storedArray(name, fallback) {
+    if (apiMode) return [];
+    return stored && Array.isArray(stored[name]) ? stored[name] : fallback;
+  }
+  function isApiConnectionError(error) {
+    return error instanceof TypeError && !(error instanceof ApiResponseError);
+  }
+  var opportunities = storedArray("opportunities", D.opportunities).map(normalizeOpportunity);
+  var applications = storedArray("applications", []);
+  var archivedApplications = storedArray("archivedApplications", []);
   var sortDescending = true;
   var toastTimer;
   var calendarCursor = new Date();
@@ -130,6 +168,7 @@
   }
 
   function save() {
+    if (apiMode) return;
     try { localStorage.setItem(storageKey, JSON.stringify({ opportunities: opportunities, applications: applications, archivedApplications: archivedApplications })); }
     catch (error) { notify("Changes could not be saved in this browser."); }
   }
@@ -173,6 +212,10 @@
 
   // Opportunities table
   function renderOpportunities() {
+    if (apiMode) {
+      renderApiOpportunities();
+      return;
+    }
     var query = $("#opportunity-search").value.trim().toLowerCase();
     var visible = opportunities.filter(function (item) {
       return [item.grant, item.funder, item.focus, item.pillar, item.region].join(" ").toLowerCase().includes(query);
@@ -205,6 +248,297 @@
       '<div role="cell">' + action + '</div>' +
       '</div>';
     }).join("") : '<p class="empty-state">No opportunities match that search.</p>';
+  }
+
+  function apiStatusLabel(status) {
+    return String(status || "unknown").replaceAll("_", " ").replace(/\b\w/g, function (letter) { return letter.toUpperCase(); });
+  }
+
+  function apiMoney(value) {
+    return value == null ? "Not provided" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Number(value));
+  }
+
+  function renderApiOpportunities() {
+    $("#opps-rows").innerHTML = "";
+    var state = $("#api-list-state");
+    var table = $(".table");
+    var count = $("#opps-title .count");
+    count.textContent = apiLoading ? "…" : String(apiTotal);
+    $("#api-pagination").hidden = apiLoading || Boolean(apiError) || apiTotal === 0;
+    $("#api-prev").disabled = apiOffset === 0;
+    $("#api-next").disabled = apiOffset + apiLimit >= apiTotal;
+    var first = apiTotal === 0 ? 0 : apiOffset + 1;
+    var last = Math.min(apiOffset + apiLimit, apiTotal);
+    $("#api-page-label").textContent = first + "–" + last + " of " + apiTotal;
+    state.hidden = false;
+    if (apiLoading) {
+      state.textContent = "Loading live opportunities…";
+      return;
+    }
+    if (apiError) {
+      if (apiNeedsLogin) {
+        state.innerHTML = '<p>' + esc(apiError) + '</p><form id="api-signin" class="api-signin"><label for="api-email">Email</label><input id="api-email" name="email" type="email" autocomplete="username" required><label for="api-password">Password</label><input id="api-password" name="password" type="password" autocomplete="current-password" required><button class="btn btn-primary" type="submit">Sign in</button></form>';
+        $("#api-signin").addEventListener("submit", function (event) {
+          event.preventDefault();
+          var credentials = new FormData(event.currentTarget);
+          void signIn(credentials.get("email"), credentials.get("password"));
+        });
+        return;
+      }
+      state.innerHTML = '<span>' + esc(apiError) + '</span> <button class="btn btn-outline" id="api-retry" type="button">Retry</button>';
+      $("#api-retry").addEventListener("click", loadApiOpportunities);
+      return;
+    }
+    if (!opportunities.length) {
+      state.textContent = $("#opportunity-search").value || $("#api-status-filter").value
+        ? "No live opportunities match these filters."
+        : "No live opportunities have been added yet.";
+      return;
+    }
+    state.hidden = true;
+    table.classList.add("is-api");
+    $("#opps-rows").innerHTML = opportunities.map(function (item) {
+      return '<tr class="row row--body" role="row">' +
+        '<td class="cell" role="cell"><span>' + esc(item.grant) + '</span><span class="sub">' + esc(item.funder || "Funder not provided") + '</span></td>' +
+        '<td class="cell" role="cell">' + esc(displayDate(item.deadlineISO)) + '</td>' +
+        '<td class="cell mono" role="cell">' + esc(apiMoney(item.awardAmount)) + '</td>' +
+        '<td role="cell"><span class="status">' + esc(apiStatusLabel(item.status)) + '</span></td>' +
+        '<td role="cell"><button class="row-action" type="button" data-api-detail="' + esc(item.id) + '">View details</button></td>' +
+        '</tr>';
+    }).join("");
+  }
+
+  function handleUnauthorizedList(response) {
+    if (response.status !== 401) return false;
+    apiNeedsLogin = true;
+    apiError = "Sign in with your organization account to view live grant data.";
+    opportunities = [];
+    apiTotal = 0;
+    ingestionRuns = [];
+    ingestionRunsError = "Sign in to view ingestion history.";
+    $("#api-signout").hidden = true;
+    return true;
+  }
+
+  async function signIn(email, password) {
+    apiLoading = true;
+    apiError = "";
+    renderApiOpportunities();
+    try {
+      var response = await fetch(apiBase + "/auth/login", {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email, password: password })
+      });
+      if (response.status === 401) throw new Error("Email or password is incorrect.");
+      if (!response.ok) throw new Error("Sign-in failed (HTTP " + response.status + ").");
+      var user = await response.json();
+      if (typeof user.id !== "string") throw new ApiResponseError("The sign-in response was incomplete.");
+      apiNeedsLogin = false;
+      apiOffset = 0;
+      apiError = "";
+      await loadApiOpportunities();
+    } catch (error) {
+      apiNeedsLogin = true;
+      apiError = isApiConnectionError(error) ? "Could not reach the sign-in service." : error.message;
+    } finally {
+      apiLoading = false;
+      renderApiOpportunities();
+    }
+  }
+
+  async function loadApiOpportunities() {
+    if (!apiMode) return;
+    if (!apiBase) {
+      apiError = "The API endpoint is not configured securely. Ask the administrator to configure it.";
+      apiLoading = false;
+      renderApiOpportunities();
+      return;
+    }
+    var requestNumber = ++apiRequestNumber;
+    apiLoading = true;
+    apiError = "";
+    renderApiOpportunities();
+    var params = new URLSearchParams({
+      limit: String(apiLimit),
+      offset: String(apiOffset),
+      search: $("#opportunity-search").value.trim()
+    });
+    var status = $("#api-status-filter").value;
+    if (status) params.set("status", status);
+    try {
+      var response = await fetch(apiBase + "/opportunities?" + params.toString(), {
+        credentials: "include",
+        headers: { Accept: "application/json" }
+      });
+      if (handleUnauthorizedList(response)) return;
+      if (response.status === 503) throw new Error("Authentication or database access is not configured. Contact the administrator.");
+      if (!response.ok) throw new Error("The API returned HTTP " + response.status + ".");
+      var payload = await response.json();
+      if (!Array.isArray(payload.items) || typeof payload.total !== "number") {
+        throw new ApiResponseError("The API response did not match the expected opportunity list.");
+      }
+      if (requestNumber !== apiRequestNumber) return;
+      opportunities = payload.items.map(function (item) {
+        return {
+          id: String(item.opportunity_id),
+          grant: item.title,
+          funder: item.funder,
+          deadlineISO: item.deadline,
+          awardAmount: item.award_amount,
+          status: item.status
+        };
+      });
+      apiTotal = payload.total;
+      apiNeedsLogin = false;
+      $("#api-signout").hidden = false;
+      void loadApiIngestionRuns();
+    } catch (error) {
+      if (requestNumber !== apiRequestNumber) return;
+      apiError = isApiConnectionError(error)
+        ? "Could not reach the API. Start the backend and confirm local CORS settings."
+        : error.message;
+    } finally {
+      if (requestNumber === apiRequestNumber) {
+        apiLoading = false;
+        renderApiOpportunities();
+        $(".nav-item[href='#opportunities-section'] .count").textContent = apiTotal;
+      }
+    }
+  }
+
+  function renderApiIngestionRuns() {
+    var state = $("#ingestion-runs-state");
+    var rows = $("#ingestion-runs-rows");
+    if (ingestionRunsError) {
+      state.textContent = ingestionRunsError;
+      rows.replaceChildren();
+      return;
+    }
+    if (!ingestionRuns.length) {
+      state.textContent = "No ingestion runs have been recorded yet.";
+      rows.replaceChildren();
+      return;
+    }
+    state.textContent = "";
+    rows.innerHTML = ingestionRuns.map(function (run) {
+      var status = apiStatusLabel(run.status);
+      var started = run.started_at ? new Date(run.started_at).toLocaleString() : "Not started";
+      var count = run.opportunity_count == null ? "—" : String(run.opportunity_count);
+      return "<tr><td><span class=\"status" + (run.status === "failed" ? " is-error" : "") + "\">" + esc(status) +
+        "</span></td><td>" + esc(started) + "</td><td>" + esc(run.attempts) + "</td><td>" + esc(count) +
+        "</td><td class=\"run-error\">" + esc(run.last_error || "—") + "</td></tr>";
+    }).join("");
+  }
+
+  async function loadApiIngestionRuns() {
+    if (!apiMode || apiNeedsLogin) return;
+    ingestionRunsError = "";
+    try {
+      var response = await fetch(apiBase + "/ingestion-runs?limit=20", {
+        credentials: "include",
+        headers: { Accept: "application/json" }
+      });
+      if (response.status === 401) {
+        handleUnauthorizedList(response);
+        renderApiIngestionRuns();
+        renderApiOpportunities();
+        return;
+      }
+      if (!response.ok) throw new Error("Could not load ingestion runs (HTTP " + response.status + ").");
+      var payload = await response.json();
+      if (!Array.isArray(payload.items)) throw new ApiResponseError("The ingestion-run response was invalid.");
+      ingestionRuns = payload.items;
+    } catch (error) {
+      ingestionRunsError = isApiConnectionError(error)
+        ? "Could not reach the ingestion status API."
+        : error.message;
+    }
+    renderApiIngestionRuns();
+  }
+
+  async function showApiOpportunity(opportunityId) {
+    var dialog = $("#opportunity-detail-dialog");
+    $("#detail-title").textContent = "Loading opportunity…";
+    $("#detail-funder").textContent = "";
+    $("#detail-status").textContent = "Loading";
+    $("#detail-deadline").textContent = "Loading";
+    $("#detail-award").textContent = "Loading";
+    $("#detail-requirements").replaceChildren();
+    $("#detail-documents").replaceChildren();
+    dialog.showModal();
+    try {
+      var response = await fetch(apiBase + "/opportunities/" + encodeURIComponent(opportunityId), {
+        credentials: "include",
+        headers: { Accept: "application/json" }
+      });
+      if (response.status === 401) {
+        handleUnauthorizedList(response);
+        dialog.close();
+        renderApiIngestionRuns();
+        void loadApiOpportunities();
+        return;
+      }
+      if (!response.ok) throw new Error(response.status === 404 ? "This opportunity was not found." : "Could not load details (HTTP " + response.status + ").");
+      var item = await response.json();
+      $("#detail-title").textContent = item.title;
+      $("#detail-funder").textContent = item.funder || "Funder not provided";
+      $("#detail-status").textContent = apiStatusLabel(item.status);
+      $("#detail-deadline").textContent = displayDate(item.deadline);
+      $("#detail-award").textContent = apiMoney(item.award_amount);
+      item.requirements.forEach(function (requirement) {
+        var entry = document.createElement("li");
+        entry.textContent = requirement.description + (requirement.application_type ? " · " + apiStatusLabel(requirement.application_type) : "");
+        $("#detail-requirements").append(entry);
+      });
+      item.documents.forEach(function (documentRecord) {
+        var entry = document.createElement("li");
+        entry.textContent = documentRecord.filename;
+        $("#detail-documents").append(entry);
+      });
+      if (!item.requirements.length) $("#detail-requirements").innerHTML = "<li>No requirements recorded.</li>";
+      if (!item.documents.length) $("#detail-documents").innerHTML = "<li>No documents recorded.</li>";
+    } catch (error) {
+      $("#detail-title").textContent = "Could not load opportunity";
+      $("#detail-funder").textContent = error instanceof TypeError
+        ? "Could not reach the API. Check that the backend is running."
+        : error.message;
+    }
+  }
+
+  function configureApiMode() {
+    if (!apiMode) return;
+    ingestionRunsError = "Sign in to view recent ingestion activity.";
+    renderApiIngestionRuns();
+    $(".demo-badge").textContent = "LIVE OPPORTUNITIES";
+    $(".snapshot").textContent = "Supabase · live";
+    $(".disclosure span").textContent = "Opportunity records and ingestion status are live. Demo-only metrics and workflows are hidden in live mode.";
+    $("#data-sources").textContent = "Grant opportunities and ingestion runs are read from Supabase through authenticated API routes. Application tracking and analytics are not connected to live data.";
+    $("#opps-title > span:first-child").textContent = "Grant opportunities";
+    $("#opportunities-subtitle").textContent = "Live records · Search and filter opportunities, then open a record for details.";
+    $("#api-status-filter-wrap").hidden = false;
+    $("#api-signout").hidden = true;
+    $("#ingestion-status").hidden = false;
+    $(".top-numbers").hidden = true;
+    $("#applications-workspace").hidden = true;
+    $("#archive-workspace").hidden = true;
+    $("#deadline-calendar").hidden = true;
+    $("#analytics").hidden = true;
+    $(".nav-item[href='#applications-workspace']").parentElement.hidden = true;
+    $(".nav-item[href='#analytics']").parentElement.hidden = true;
+    $("#sort-opportunities").hidden = true;
+    $("#add-opportunity").hidden = true;
+    $("#opportunities-reasoning").hidden = true;
+    $("#opportunities-section .footnote").hidden = true;
+    $("#api-list-state").hidden = false;
+    $("#api-pagination").hidden = false;
+    $(".table").classList.add("is-api");
+    $(".data-note > p").textContent = "Opportunity records and ingestion activity are live; demo-only analytics and application workflows are hidden.";
+    $(".data-note .mono").textContent = "LIVE OPPORTUNITIES / LIVE INGESTION";
+    $("#opps-head-row").innerHTML = "<th scope=\"col\">Grant / funder</th><th scope=\"col\">Apply by</th><th scope=\"col\">Award</th><th scope=\"col\">Review status</th><th scope=\"col\">Details</th>";
+    $(".table").setAttribute("aria-label", "Live grant opportunities");
+    $("#opps-rows").classList.add("is-api");
   }
 
   function renderCalendar() {
@@ -290,6 +624,7 @@
     syncNavState();
   }
 
+  configureApiMode();
   renderWorkspace();
   window.addEventListener("hashchange", syncNavState);
   document.querySelectorAll(".nav-item, .ref-link").forEach(function (link) {
@@ -331,7 +666,55 @@
     if (row) row.scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
-  $("#opportunity-search").addEventListener("input", renderOpportunities);
+  $("#opportunity-search").addEventListener("input", function () {
+    if (!apiMode) {
+      renderOpportunities();
+      return;
+    }
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(function () {
+      apiOffset = 0;
+      void loadApiOpportunities();
+    }, 250);
+  });
+  $("#api-status-filter").addEventListener("change", function () {
+    apiOffset = 0;
+    void loadApiOpportunities();
+  });
+  $("#api-signout").addEventListener("click", function () {
+    void (async function () {
+      var logoutError = "";
+      try {
+        var response = await fetch(apiBase + "/auth/logout", {
+          method: "POST",
+          credentials: "include",
+          headers: { Accept: "application/json" }
+        });
+        if (!response.ok) logoutError = "The server could not revoke the session (HTTP " + response.status + ").";
+      } catch (error) {
+        logoutError = isApiConnectionError(error) ? "Could not reach the sign-out service." : error.message;
+      }
+      opportunities = [];
+      apiTotal = 0;
+      ingestionRuns = [];
+      apiNeedsLogin = true;
+      apiError = logoutError || "You have signed out.";
+      ingestionRunsError = "Sign in to view ingestion history.";
+      renderApiOpportunities();
+      renderApiIngestionRuns();
+      $("#api-signout").hidden = true;
+    })();
+  });
+  $("#api-prev").addEventListener("click", function () {
+    apiOffset = Math.max(0, apiOffset - apiLimit);
+    void loadApiOpportunities();
+  });
+  $("#api-next").addEventListener("click", function () {
+    if (apiOffset + apiLimit < apiTotal) {
+      apiOffset += apiLimit;
+      void loadApiOpportunities();
+    }
+  });
   $("#sort-opportunities").addEventListener("click", function () {
     sortDescending = !sortDescending;
     $("#sort-opportunities span").textContent = "Match score " + (sortDescending ? "↓" : "↑");
@@ -340,6 +723,11 @@
   });
 
   $("#opps-rows").addEventListener("click", function (event) {
+    var detailButton = event.target.closest("[data-api-detail]");
+    if (detailButton && apiMode) {
+      void showApiOpportunity(detailButton.dataset.apiDetail);
+      return;
+    }
     var button = event.target.closest("[data-action]");
     if (!button) return;
     if (button.dataset.action === "add" && !applicationFor(button.dataset.id)) {
@@ -350,6 +738,11 @@
       return;
     }
     $("#applications-workspace").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  document.querySelectorAll(".detail-close").forEach(function (button) {
+    button.addEventListener("click", function () {
+      $("#opportunity-detail-dialog").close();
+    });
   });
 
   $("#application-list").addEventListener("change", function (event) {
@@ -581,4 +974,5 @@
   }
   origins("#sources", D.sources);
   origins("#geography", D.geography);
+  if (apiMode) void loadApiOpportunities();
 })();

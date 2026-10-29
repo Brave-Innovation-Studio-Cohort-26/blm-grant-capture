@@ -37,6 +37,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -192,7 +193,39 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .disqualifier-list b { padding: 7px 9px; border-radius: var(--radius-chip); background: var(--color-accent-tint); color: var(--color-accent); font-size: 10px; font-weight: 500; }
 
 .table-scroll { overflow-x: auto; }
+.table[hidden] { display: none; }
+[hidden] { display: none; }
 .table { min-width: 1360px; }
+.table.is-api { min-width: 760px; }
+.table.is-api .row { grid-template-columns: minmax(260px, 2fr) minmax(110px, 1fr) minmax(110px, 1fr) minmax(125px, 1fr) minmax(100px, .8fr); }
+.table.is-api .row--body { min-height: 70px; }
+.api-filter { display: flex; align-items: center; gap: 7px; color: var(--color-muted); font-size: 11px; }
+.api-filter select { min-height: 34px; border: 1px solid var(--color-line); border-radius: var(--radius-control); padding: 0 9px; background: var(--color-surface); color: var(--color-ink); }
+.api-list-state { padding: 18px var(--pad-card); color: var(--color-muted); font-size: 12px; }
+.api-list-state .btn { margin-left: 10px; }
+.api-signin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.api-signin label { color: var(--color-ink); font-size: 11px; }
+.api-signin input { width: min(340px, 100%); min-height: 38px; border: 1px solid var(--color-line); border-radius: var(--radius-control); padding: 8px 10px; background: var(--color-surface); color: var(--color-ink); }
+.ingestion-panel { overflow: hidden; }
+.ingestion-table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 11px; }
+.ingestion-table th, .ingestion-table td { padding: 12px 10px; border-bottom: 1px solid var(--color-line); text-align: left; vertical-align: top; }
+.ingestion-table th { color: var(--color-muted); font: 400 10px var(--font-mono); text-transform: uppercase; }
+.ingestion-table td { color: var(--color-ink); }
+.ingestion-table .status { display: inline-flex; }
+.ingestion-table .status.is-error { background: var(--color-accent-tint); color: #8b3d2b; }
+.ingestion-table .run-error { color: #8b3d2b; overflow-wrap: anywhere; }
+.api-signout { padding: 7px 10px; font-size: 10px; }
+.api-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px var(--pad-card); color: var(--color-muted); font: 11px var(--font-mono); }
+.api-pagination .btn { min-height: 32px; padding: 6px 10px; }
+.api-pagination .btn:disabled { opacity: .5; cursor: not-allowed; }
+.detail-dialog { width: min(560px, calc(100vw - 32px)); }
+.detail-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
+.detail-facts div { padding: 12px; background: var(--color-surface-quiet); border-radius: var(--radius-control); }
+.detail-facts dt { color: var(--color-muted); font-size: 10px; }
+.detail-facts dd { margin-top: 5px; font-size: 12px; }
+.detail-dialog section { margin-top: 18px; }
+.detail-dialog section h3 { margin-bottom: 7px; }
+.detail-list { padding-left: 20px; color: var(--color-muted); font-size: 12px; line-height: 1.7; }
 .row {
   display: grid; align-items: center; column-gap: 12px; padding: 0 var(--pad-card);
   grid-template-columns: 60px 208px 178px 94px 96px 118px 100px 90px minmax(106px, 1fr) 76px;

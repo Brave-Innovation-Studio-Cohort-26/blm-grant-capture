@@ -6,7 +6,7 @@ Keeps SQL/database code separate from the LLM processing code.
 from __future__ import annotations
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.db.models import Opportunity
 
@@ -34,11 +34,47 @@ def add_opportunity(db: Session, opportunity: Opportunity) -> Opportunity:
 
 
 def get_opportunity(db: Session, opportunity_id: int) -> Opportunity | None:
-    return db.get(Opportunity, opportunity_id)
+    stmt = (
+        select(Opportunity)
+        .options(
+            selectinload(Opportunity.requirements),
+            selectinload(Opportunity.documents),
+        )
+        .where(Opportunity.opportunity_id == opportunity_id)
+    )
+    return db.scalars(stmt).first()
 
 
-def list_opportunities(db: Session, status: str | None = None, limit: int = 100) -> list[Opportunity]:
-    stmt = select(Opportunity).order_by(Opportunity.deadline.asc().nulls_last()).limit(limit)
+def list_opportunities(
+    db: Session,
+    status: str | None = None,
+    search: str | None = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> tuple[list[Opportunity], int]:
+    filters = []
     if status:
-        stmt = stmt.where(Opportunity.status == status)
-    return list(db.scalars(stmt))
+        filters.append(Opportunity.status == status)
+    if search:
+        pattern = f"%{search.strip()}%"
+        filters.append(
+            or_(
+                Opportunity.title.ilike(pattern),
+                Opportunity.funder.ilike(pattern),
+            )
+        )
+
+    count_stmt = select(func.count()).select_from(Opportunity).where(*filters)
+    total = db.scalar(count_stmt) or 0
+    stmt = (
+        select(Opportunity)
+        .where(*filters)
+        .order_by(
+            Opportunity.deadline.asc().nulls_last(),
+            Opportunity.created_at.desc(),
+            Opportunity.opportunity_id,
+        )
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(db.scalars(stmt)), total

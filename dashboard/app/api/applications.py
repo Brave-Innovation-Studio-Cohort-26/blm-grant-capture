@@ -1,0 +1,315 @@
+"""Cycle-specific grant application, decision, and receipt endpoints."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime, timezone
+from decimal import Decimal
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import Date, cast, func, select
+from sqlalchemy.orm import Session
+
+from app.api.auth import AuthenticatedUser
+from app.db.database import get_db, get_worker_session_factory
+from app.db.models import (
+    ApplicationStatusEvent,
+    GrantApplication,
+    GrantReceipt,
+    Opportunity,
+    UserRole,
+)
+from app.pipeline.rules import GateError, require
+
+router = APIRouter(prefix="/applications", tags=["applications"])
+DRAFT_STATUSES = (
+    "not_started",
+    "drafting",
+    "internal_review",
+    "ready_to_submit",
+    "submitted",
+    "blocked",
+    "withdrawn",
+)
+
+
+class _Body(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ApplicationCreate(_Body):
+    application_cycle: int = Field(ge=2000, le=2200)
+    requested_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+
+
+class ApplicationUpdate(_Body):
+    draft_status: Literal[
+        "not_started", "drafting", "internal_review", "ready_to_submit", "submitted",
+        "blocked", "withdrawn",
+    ] | None = None
+    requested_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+
+
+class DecisionUpdate(_Body):
+    outcome: Literal["approved", "denied"]
+    awarded_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    decision_at: date | None = None
+
+
+class ReceiptCreate(_Body):
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    received_on: date
+    note: str | None = Field(default=None, max_length=1000)
+
+
+def _worker() -> Session:
+    try:
+        return get_worker_session_factory()()
+    except (RuntimeError, ValueError) as error:
+        raise HTTPException(503, "Write access is not configured.") from error
+
+
+def _effective_role(db: Session, user: dict) -> str:
+    try:
+        role = db.scalar(select(UserRole.role).where(UserRole.user_id == uuid.UUID(user["id"])))
+        return role or "viewer"
+    except (ValueError, KeyError):
+        return "viewer"
+
+
+def _need(db: Session, user: dict, role: str, action: str) -> None:
+    try:
+        require(_effective_role(db, user), role, action)
+    except GateError as error:
+        raise HTTPException(
+            403 if error.code == "forbidden" else 422,
+            {"code": error.code, "message": error.message, "fields": error.fields},
+        ) from error
+
+
+def _event(
+    db: Session,
+    application: GrantApplication,
+    user: dict,
+    field: str,
+    previous: str | None,
+    current: str,
+) -> None:
+    db.add(
+        ApplicationStatusEvent(
+            application_id=application.id,
+            actor_id=uuid.UUID(user["id"]),
+            actor_email=user.get("email"),
+            field=field,
+            from_value=previous,
+            to_value=current,
+        )
+    )
+
+
+def _read_items(
+    db: Session,
+    *,
+    opportunity_id: int | None = None,
+    cycle: int | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+) -> list[dict]:
+    statement = (
+        select(GrantApplication, Opportunity.title, Opportunity.funder, Opportunity.program)
+        .join(Opportunity, Opportunity.opportunity_id == GrantApplication.opportunity_id)
+    )
+    if opportunity_id is not None:
+        statement = statement.where(GrantApplication.opportunity_id == opportunity_id)
+    if cycle is not None:
+        statement = statement.where(GrantApplication.application_cycle == cycle)
+    activity_date = func.coalesce(GrantApplication.submitted_at, cast(GrantApplication.created_at, Date))
+    if start_date is not None:
+        statement = statement.where(activity_date >= start_date)
+    if end_date is not None:
+        statement = statement.where(activity_date <= end_date)
+    records = db.execute(
+        statement.order_by(GrantApplication.application_cycle.desc(), GrantApplication.id.desc())
+    ).all()
+    items = []
+    for application, title, funder, program in records:
+        receipt_rows = db.scalars(
+            select(GrantReceipt).where(GrantReceipt.application_id == application.id)
+            .order_by(GrantReceipt.received_on, GrantReceipt.id)
+        ).all()
+        history = db.scalars(
+            select(ApplicationStatusEvent).where(
+                ApplicationStatusEvent.application_id == application.id
+            ).order_by(ApplicationStatusEvent.id.desc())
+        ).all()
+        received = sum((receipt.amount for receipt in receipt_rows), Decimal(0))
+        items.append({
+            "id": application.id,
+            "opportunity_id": application.opportunity_id,
+            "title": title,
+            "funder": funder,
+            "program": program,
+            "application_cycle": application.application_cycle,
+            "draft_status": application.draft_status,
+            "outcome": application.outcome,
+            "requested_amount": application.requested_amount,
+            "awarded_amount": application.awarded_amount,
+            "submitted_at": application.submitted_at,
+            "decision_at": application.decision_at,
+            "created_at": application.created_at,
+            "received_total": received,
+            "outstanding_amount": (
+                max(application.awarded_amount - received, Decimal(0))
+                if application.awarded_amount is not None else None
+            ),
+            "receipts": [
+                {"id": receipt.id, "amount": receipt.amount, "received_on": receipt.received_on,
+                 "note": receipt.note}
+                for receipt in receipt_rows
+            ],
+            "history": [
+                {"field": event.field, "from_value": event.from_value, "to_value": event.to_value,
+                 "actor_email": event.actor_email, "at": event.at}
+                for event in history
+            ],
+        })
+    return items
+
+
+@router.get("")
+def list_applications(
+    _: AuthenticatedUser,
+    opportunity_id: int | None = Query(default=None, ge=1),
+    cycle: int | None = Query(default=None, ge=2000, le=2200),
+    start_date: date | None = None,
+    end_date: date | None = None,
+    db: Session = Depends(get_db),
+) -> dict:
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(422, "start_date must be on or before end_date.")
+    items = _read_items(
+        db, opportunity_id=opportunity_id, cycle=cycle,
+        start_date=start_date, end_date=end_date,
+    )
+    return {"items": items, "total": len(items)}
+
+
+@router.post("/opportunities/{opportunity_id}", status_code=201)
+def create_application(
+    opportunity_id: int, body: ApplicationCreate, user: AuthenticatedUser
+) -> dict:
+    with _worker() as db:
+        _need(db, user, "contributor", "create grant applications")
+        opportunity = db.get(Opportunity, opportunity_id)
+        if opportunity is None:
+            raise HTTPException(404, "Grant profile not found.")
+        exists = db.scalar(select(GrantApplication.id).where(
+            GrantApplication.opportunity_id == opportunity_id,
+            GrantApplication.application_cycle == body.application_cycle,
+        ))
+        if exists is not None:
+            raise HTTPException(409, "An application already exists for this grant cycle.")
+        application = GrantApplication(
+            opportunity_id=opportunity_id,
+            application_cycle=body.application_cycle,
+            requested_amount=body.requested_amount,
+            created_by=uuid.UUID(user["id"]),
+        )
+        db.add(application)
+        db.flush()
+        _event(db, application, user, "draft_status", None, application.draft_status)
+        db.commit()
+        return {"id": application.id, "opportunity_id": opportunity_id,
+                "application_cycle": application.application_cycle}
+
+
+@router.patch("/{application_id}")
+def update_application(
+    application_id: int, body: ApplicationUpdate, user: AuthenticatedUser
+) -> dict:
+    with _worker() as db:
+        _need(db, user, "contributor", "update application preparation")
+        application = db.get(GrantApplication, application_id, with_for_update=True)
+        if application is None:
+            raise HTTPException(404, "Application not found.")
+        if body.draft_status is not None:
+            if application.outcome in {"approved", "denied"} and body.draft_status != application.draft_status:
+                raise HTTPException(409, "A decided application cannot change draft status.")
+            if application.draft_status != body.draft_status:
+                previous = application.draft_status
+                application.draft_status = body.draft_status
+                if body.draft_status == "submitted":
+                    application.submitted_at = application.submitted_at or date.today()
+                _event(db, application, user, "draft_status", previous, body.draft_status)
+        if "requested_amount" in body.model_fields_set:
+            application.requested_amount = body.requested_amount
+        application.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        return {"id": application.id, "draft_status": application.draft_status,
+                "submitted_at": application.submitted_at}
+
+
+@router.post("/{application_id}/decision")
+def record_decision(
+    application_id: int, body: DecisionUpdate, user: AuthenticatedUser
+) -> dict:
+    with _worker() as db:
+        _need(db, user, "grant_writer", "record application decisions")
+        application = db.get(GrantApplication, application_id, with_for_update=True)
+        if application is None:
+            raise HTTPException(404, "Application not found.")
+        if application.outcome != "pending":
+            raise HTTPException(409, "This application already has a recorded decision.")
+        if application.submitted_at is None:
+            raise HTTPException(422, "Submit the application before recording a decision.")
+        if body.outcome == "approved" and body.awarded_amount is None:
+            raise HTTPException(422, "An approved application requires an awarded amount.")
+        if body.outcome == "denied" and body.awarded_amount is not None:
+            raise HTTPException(422, "A denied application cannot have an awarded amount.")
+        previous = application.outcome
+        application.outcome = body.outcome
+        application.awarded_amount = body.awarded_amount
+        application.decision_at = body.decision_at or date.today()
+        application.updated_at = datetime.now(timezone.utc)
+        if previous != application.outcome:
+            _event(db, application, user, "outcome", previous, application.outcome)
+        db.commit()
+        return {"id": application.id, "outcome": application.outcome,
+                "awarded_amount": application.awarded_amount,
+                "decision_at": application.decision_at}
+
+
+@router.post("/{application_id}/receipts", status_code=201)
+def record_receipt(
+    application_id: int, body: ReceiptCreate, user: AuthenticatedUser
+) -> dict:
+    with _worker() as db:
+        _need(db, user, "grant_writer", "record award receipts")
+        application = db.get(GrantApplication, application_id, with_for_update=True)
+        if application is None:
+            raise HTTPException(404, "Application not found.")
+        if application.outcome != "approved" or application.awarded_amount is None:
+            raise HTTPException(422, "Receipts can only be recorded for an awarded application.")
+        if body.received_on > date.today():
+            raise HTTPException(422, "A receipt date cannot be in the future.")
+        received = db.scalar(
+            select(func.coalesce(func.sum(GrantReceipt.amount), 0)).where(
+                GrantReceipt.application_id == application.id
+            )
+        )
+        received = Decimal(str(received or 0))
+        if received + body.amount > application.awarded_amount:
+            raise HTTPException(422, "Receipt total cannot exceed the recorded award amount.")
+        receipt = GrantReceipt(
+            application_id=application.id,
+            amount=body.amount,
+            received_on=body.received_on,
+            note=body.note,
+            created_by=uuid.UUID(user["id"]),
+        )
+        db.add(receipt)
+        db.commit()
+        return {"id": receipt.id, "received_total": received + body.amount,
+                "outstanding_amount": application.awarded_amount - received - body.amount}

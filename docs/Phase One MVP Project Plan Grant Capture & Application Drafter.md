@@ -2,6 +2,10 @@
 
 *Grant Capture & Application Drafter for Brave Like Me Foundation. Prepared October 7, 2026. Status: draft for team approval.*
 
+> Historical planning draft. Its Railway, Django, and earlier schema assumptions
+> are superseded by the active Vercel/Supabase application in `dashboard_2/`.
+> For current setup and deployment steps, use [`dashboard_2/README.md`](../dashboard_2/README.md).
+
 ## 1. How to use this plan
 
 This plan turns Phase One into six two-week sprints that a team of beginners can follow step by step. Every task has sub-tasks, a clear 'done when', and links for learning how to do it.

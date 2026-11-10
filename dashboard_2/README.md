@@ -1,8 +1,8 @@
 # Grant Capture Dashboard 2
 
-`dashboard_2` is a self-contained deployment that does not depend on Railway.
-The dashboard, read-only API, and bounded scheduled ingestion all run through
-Vercel. Supabase provides PostgreSQL, Auth, and private object storage.
+`dashboard_2` is the active application. The dashboard, read-only API, and
+bounded scheduled ingestion all run through Vercel. Supabase provides
+PostgreSQL, Auth, and private object storage.
 
 The browser reads live opportunity and ingestion-run data through authenticated
 API routes. Application workflows, analytics, and other demo-only screens are

@@ -1,8 +1,8 @@
 # Dashboard 2: Remaining Staging Steps
 
-This checklist is for validating `dashboard_2` with staging services. It does
-not require Railway. Do not use production mail, databases, or storage until
-the staging flow has been verified.
+This checklist is for validating `dashboard_2` with Vercel and Supabase
+staging services. Do not use production mail, databases, or storage until the
+staging flow has been verified.
 
 ## Already completed
 

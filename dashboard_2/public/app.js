@@ -917,7 +917,7 @@
     var csv = rows.map(function (row) { return row.map(function (value) { return '"' + String(value == null ? "" : value).replaceAll('"', '""') + '"'; }).join(","); }).join("\r\n");
     var link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    link.download = "brave-like-me-grant-pipeline.csv";
+    link.download = "brave-like-me-grants.csv";
     link.click();
     URL.revokeObjectURL(link.href);
     notify("Report downloaded.");

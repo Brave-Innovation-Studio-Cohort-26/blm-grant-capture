@@ -73,9 +73,11 @@ class OpportunityListResponse(BaseModel):
 class IngestionRunResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    gmail_message_id: str
     status: str
     attempts: int
     started_at: datetime | None
+    next_retry_at: datetime | None
     processed_at: datetime | None
     opportunity_count: int | None
     last_error: str | None

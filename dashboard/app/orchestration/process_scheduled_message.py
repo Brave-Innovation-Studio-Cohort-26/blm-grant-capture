@@ -14,6 +14,7 @@ from app.ingestion import gmail_client
 from app.ingestion.storage import get_storage
 from app.orchestration.ingest_message import ingest_message
 from app.orchestration.process_message import process_message
+from app.orchestration.retry_policy import MAX_ATTEMPTS, failure_schedule
 
 log = logging.getLogger(__name__)
 
@@ -25,10 +26,30 @@ def _claim(session_factory, message_id: str) -> bool:
             .values(gmail_message_id=message_id, status="pending", attempts=0)
             .on_conflict_do_nothing(index_elements=[IngestionRun.gmail_message_id])
         )
+        db.execute(
+            update(IngestionRun)
+            .where(
+                IngestionRun.gmail_message_id == message_id,
+                IngestionRun.status == "processing",
+                IngestionRun.attempts >= MAX_ATTEMPTS,
+                IngestionRun.started_at < func.now() - text("interval '15 minutes'"),
+            )
+            .values(
+                status="dead_letter",
+                next_retry_at=None,
+                last_error="Maximum retry attempts reached after worker timeout.",
+            )
+        )
         claimable = or_(
-            IngestionRun.status.in_(("pending", "failed")),
+            IngestionRun.status == "pending",
+            and_(
+                IngestionRun.status == "failed",
+                IngestionRun.attempts < MAX_ATTEMPTS,
+                or_(IngestionRun.next_retry_at.is_(None), IngestionRun.next_retry_at <= func.now()),
+            ),
             and_(
                 IngestionRun.status == "processing",
+                IngestionRun.attempts < MAX_ATTEMPTS,
                 IngestionRun.started_at < func.now() - text("interval '15 minutes'"),
             ),
         )
@@ -39,6 +60,7 @@ def _claim(session_factory, message_id: str) -> bool:
                 status="processing",
                 attempts=IngestionRun.attempts + 1,
                 started_at=func.now(),
+                next_retry_at=None,
                 last_error=None,
             )
             .returning(IngestionRun.gmail_message_id)
@@ -55,12 +77,22 @@ def _finish(
     error: str | None = None,
 ) -> None:
     with session_factory.begin() as db:
+        next_retry_at = None
+        if status == "failed":
+            attempts = db.scalar(
+                select(IngestionRun.attempts)
+                .where(IngestionRun.gmail_message_id == message_id)
+                .with_for_update()
+            )
+            if attempts is not None:
+                status, next_retry_at = failure_schedule(attempts)
         db.execute(
             update(IngestionRun)
             .where(IngestionRun.gmail_message_id == message_id)
             .values(
                 status=status,
                 processed_at=func.now() if status == "processed" else None,
+                next_retry_at=next_retry_at,
                 opportunity_count=count,
                 last_error=error,
             )
@@ -97,9 +129,13 @@ def _process_claimed_message(
                 "failed",
                 error=type(error).__name__,
             )
-        except Exception:
-            log.exception("could not persist failure state for Gmail message %s", message_id)
-        log.exception("failed processing Gmail message %s", message_id)
+        except Exception as persistence_error:
+            log.error(
+                "could not persist failure state for Gmail message %s (%s)",
+                message_id,
+                type(persistence_error).__name__,
+            )
+        log.error("failed processing Gmail message %s (%s)", message_id, type(error).__name__)
         raise
 
 

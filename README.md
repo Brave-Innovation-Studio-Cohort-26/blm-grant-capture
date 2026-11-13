@@ -39,6 +39,8 @@ For each candidate message, the worker:
 - extracts and stores each attachment
 - parses the email body and headers to determine subject, sender, and structured message fields
 
+Failed messages use exponential backoff (starting at one minute), with a maximum of five automatic attempts. Runs that exceed the limit are moved to `dead_letter`; deferred and dead-letter messages are skipped while the worker scans for another eligible message. An administrator can retry a failed or dead-letter run with `POST /api/ingestion-runs/{message_id}/retry`, which resets its attempt counter.
+
 This logic lives in the orchestration and ingestion layers under `dashboard/app/orchestration/` and `dashboard/app/ingestion/`.
 
 ### 2) Document extraction and AI normalization
@@ -209,6 +211,15 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 The app exposes the API on `http://localhost:8000` and includes routes such as health checks, opportunities, ingestion reporting, and cron endpoints.
 
+## Running regression tests
+
+From the `dashboard` directory, run the backend unit tests and the frontend pipeline view test:
+
+```bash
+python -m unittest discover -s tests -p "test_*.py" -v
+node tests/pipeline_view_test.js
+```
+
 ## Running the worker
 
 The project includes a scheduled ingestion worker that claims and processes a pending Gmail message at a time.
@@ -233,7 +244,7 @@ Typical deployment pattern:
 ## Database and pipeline notes
 
 - The schema definitions live under `dashboard/supabase/`
-- SQL migrations capture pipeline changes, reporting tables, and lifecycle-related updates
+- Apply `schema.sql` first, then the numbered SQL migrations in order, including `20261113_ingestion_retry_policy.sql` for retry scheduling and dead-letter state
 - Application models and ORM configuration are located under `dashboard/app/db/`
 - The orchestration layer handles message ingestion from Gmail and pipeline processing of extracted grants
 
@@ -243,6 +254,7 @@ Typical deployment pattern:
 - `GET /api/opportunities` — list discovered grant opportunities
 - `GET /api/opportunities/{id}` — read an opportunity by id
 - `GET /api/ingestion-runs` — review batching and ingestion execution history
+- `POST /api/ingestion-runs/{message_id}/retry` — reset a failed/dead-letter ingestion run (admin only)
 - `GET /api/cron/ingest` — scheduled ingestion route used by cron automation
 
 ## Notes

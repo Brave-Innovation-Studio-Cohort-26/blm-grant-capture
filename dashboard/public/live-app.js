@@ -20,6 +20,11 @@
   var requestNumber = 0;
   var searchTimer;
   var toastTimer;
+  var stageFilter = $("#api-stage-filter");
+  var initialStage = new URLSearchParams(window.location.search).get("stage");
+  if (initialStage !== null && /^(?:[0-8])$/.test(initialStage)) {
+    stageFilter.value = initialStage;
+  }
 
   function resolveApiBase() {
     var url = new URL(configuredBase, window.location.origin);
@@ -64,6 +69,63 @@
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(function () { toast.classList.remove("is-visible"); }, 2600);
   }
+
+  var sidebarLinks = Array.from(document.querySelectorAll(".sidebar a[href^='#']"));
+  var navFrame = 0;
+
+  function setActiveSidebarLink(link) {
+    sidebarLinks.forEach(function (item) {
+      var isActive = item === link;
+      item.classList.toggle("is-active", isActive);
+      if (isActive) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
+    });
+  }
+
+  function updateActiveSidebarLink(preferHash) {
+    if (preferHash && window.location.hash) {
+      var hashLink = sidebarLinks.find(function (link) {
+        return link.getAttribute("href") === window.location.hash;
+      });
+      if (hashLink) {
+        var hashTarget = document.getElementById(window.location.hash.slice(1));
+        if (hashTarget && !hashTarget.hidden) {
+          setActiveSidebarLink(hashLink);
+          return;
+        }
+      }
+    }
+
+    var activeLink = null;
+    var nearestTop = -Infinity;
+    sidebarLinks.forEach(function (link) {
+      var target = document.getElementById(link.getAttribute("href").slice(1));
+      if (!target || target.hidden) return;
+      var top = target.getBoundingClientRect().top;
+      if (top <= 120 && top > nearestTop) {
+        nearestTop = top;
+        activeLink = link;
+      }
+    });
+    setActiveSidebarLink(activeLink || sidebarLinks[0]);
+  }
+
+  function scheduleSidebarUpdate() {
+    if (navFrame) return;
+    navFrame = window.requestAnimationFrame(function () {
+      navFrame = 0;
+      updateActiveSidebarLink(false);
+    });
+  }
+
+  sidebarLinks.forEach(function (link) {
+    link.addEventListener("click", function () {
+      setActiveSidebarLink(link);
+    });
+  });
+  window.addEventListener("hashchange", function () { updateActiveSidebarLink(true); });
+  window.addEventListener("scroll", scheduleSidebarUpdate, { passive: true });
+  updateActiveSidebarLink(true);
 
   function renderIngestionRuns() {
     var state = $("#ingestion-runs-state");
@@ -197,6 +259,8 @@
     });
     var status = $("#api-status-filter").value;
     if (status) params.set("status", status);
+    var stage = stageFilter.value;
+    if (stage !== "") params.set("stage", stage);
     try {
       var response = await fetch(apiBase + "/opportunities?" + params, {
         credentials: "include",
@@ -318,6 +382,14 @@
     }, 250);
   });
   $("#api-status-filter").addEventListener("change", function () {
+    apiOffset = 0;
+    void loadOpportunities();
+  });
+  stageFilter.addEventListener("change", function () {
+    var url = new URL(window.location.href);
+    if (stageFilter.value === "") url.searchParams.delete("stage");
+    else url.searchParams.set("stage", stageFilter.value);
+    window.history.replaceState(null, "", url);
     apiOffset = 0;
     void loadOpportunities();
   });

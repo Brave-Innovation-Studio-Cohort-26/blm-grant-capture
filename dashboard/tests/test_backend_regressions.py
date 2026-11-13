@@ -12,8 +12,10 @@ from contextlib import contextmanager
 
 from fastapi import HTTPException, Response
 from starlette.requests import Request
+from sqlalchemy.dialects import postgresql
 
-from app.api import applications, auth, pipeline as pipeline_api
+from app.api import applications, auth, opportunities, pipeline as pipeline_api
+from app.opportunities import repository
 from app.pipeline import csv_export, rules
 
 
@@ -277,6 +279,37 @@ class ApplicationsListTests(unittest.TestCase):
 
         self.assertEqual((total, items), (40, []))
         db.execute.assert_called_once()
+
+
+class OpportunityStageFilterTests(unittest.TestCase):
+    def test_pipeline_stage_filter_is_forwarded_to_repository(self):
+        db = Mock()
+        with patch.object(opportunities.repository, "list_opportunities", return_value=([], 0)) as read:
+            response = opportunities.list_opportunities(
+                {},
+                search=None,
+                status=None,
+                stage=5,
+                limit=25,
+                offset=0,
+                db=db,
+            )
+
+        self.assertEqual(response.total, 0)
+        self.assertEqual(read.call_args.kwargs["stage"], 5)
+
+    def test_repository_applies_stage_filter_to_database_query(self):
+        db = Mock()
+        db.scalar.return_value = 1
+        db.scalars.return_value = [SimpleNamespace(opportunity_id=1)]
+
+        items, total = repository.list_opportunities(db, stage=5)
+
+        self.assertEqual((len(items), total), (1, 1))
+        query = db.scalars.call_args.args[0]
+        compiled = query.compile(dialect=postgresql.dialect())
+        self.assertIn("grants.opportunities.stage =", str(compiled))
+        self.assertIn(5, compiled.params.values())
 
 
 class AuthSessionTests(unittest.TestCase):

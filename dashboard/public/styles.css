@@ -103,8 +103,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .nav-item .label { flex: 1; min-width: 0; }
 .nav-item .count { font: 400 10px/normal var(--font-mono); color: var(--color-sidebar-text); }
 .ref-list { display: flex; flex-direction: column; gap: 16px; }
-.ref-link { display: flex; align-items: flex-start; gap: 10px; padding: 0 12px; color: var(--color-sidebar-text); font-size: 12px; }
-.ref-link:hover, .ref-link.is-active { color: #fff; }
+.ref-link {
+  display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 8px 12px;
+  border-radius: var(--radius-control); color: var(--color-sidebar-text); font-size: 12px;
+  transition: background-color .15s, color .15s;
+}
+.ref-link:hover, .ref-link.is-active, .ref-link[aria-current="page"] {
+  background: var(--color-sidebar-active); color: #fff;
+}
 .mission { padding: 20px 12px 0; display: flex; flex-direction: column; gap: 12px; }
 .mission-rule { width: 28px; height: 2px; background: var(--color-accent); }
 .mission-quote { color: var(--color-sidebar-active); color: var(--color-primary-tint); }

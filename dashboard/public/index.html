@@ -136,6 +136,20 @@
         </div>
         <div class="opps-controls">
           <label class="search-control"><span class="sr-only">Search opportunities</span><input id="opportunity-search" type="search" placeholder="Search grants" autocomplete="off"></label>
+          <label class="api-filter">Pipeline stage
+            <select id="api-stage-filter">
+              <option value="">All stages</option>
+              <option value="0">New Suspects</option>
+              <option value="1">Prospects</option>
+              <option value="2">Qualified</option>
+              <option value="3">LOI and/or Application</option>
+              <option value="4">Final Presentation</option>
+              <option value="5">Award Notification</option>
+              <option value="6">Grant Setup</option>
+              <option value="7">Grant Activation</option>
+              <option value="8">Stewardship &amp; Reporting</option>
+            </select>
+          </label>
           <label class="api-filter" id="api-status-filter-wrap">Status
             <select id="api-status-filter">
               <option value="">All statuses</option>
@@ -159,7 +173,7 @@
           </thead>
           <tbody id="opps-rows"></tbody>
         </table>
-        <div class="api-list-state" id="api-list-state" role="status" aria-live="polite" hidden></div>
+        <output class="api-list-state" id="api-list-state" aria-live="polite" hidden></output>
         <div class="api-pagination" id="api-pagination" hidden>
           <button class="btn btn-outline" id="api-prev" type="button">Previous</button>
           <span id="api-page-label"></span>
@@ -213,8 +227,8 @@
   <div class="dialog-actions"><button class="btn btn-outline detail-close" type="button">Close</button></div>
 </dialog>
 <output id="toast" class="toast" aria-live="polite"></output>
-<script src="live-app.js"></script>
+<script src="live-app.js?v=pipeline-stage-filter"></script>
 <script src="grant-lifecycle.js"></script>
-<script src="pipeline.js"></script>
+<script src="pipeline.js?v=pipeline-stage-navigation"></script>
 </body>
 </html>

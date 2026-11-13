@@ -10,6 +10,7 @@ This repository contains a grant opportunity capture and review system built aro
 - Uses Gemini or Ollama to normalize grant opportunity details
 - Stores opportunities, application records, and ingestion runs in a relational database
 - Powers a web dashboard for reviewing opportunities and pipeline activity
+- Opens the Opportunities list filtered to the selected lifecycle stage when a user clicks an hourglass stage
 - Supports scheduled processing through a Vercel cron job
 
 ## High-level architecture

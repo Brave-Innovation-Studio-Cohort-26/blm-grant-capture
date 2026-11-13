@@ -51,10 +51,13 @@ def list_opportunities(
     search: str | None = None,
     limit: int = 100,
     offset: int = 0,
+    stage: int | None = None,
 ) -> tuple[list[Opportunity], int]:
     filters = []
     if status:
         filters.append(Opportunity.status == status)
+    if stage is not None:
+        filters.append(Opportunity.stage == stage)
     if search:
         pattern = f"%{search.strip()}%"
         filters.append(

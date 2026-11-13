@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections import defaultdict
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Literal
@@ -116,7 +117,9 @@ def _read_items(
     cycle: int | None = None,
     start_date: date | None = None,
     end_date: date | None = None,
-) -> list[dict]:
+    limit: int | None = None,
+    offset: int = 0,
+) -> tuple[int, list[dict]]:
     statement = (
         select(GrantApplication, Opportunity.title, Opportunity.funder, Opportunity.program)
         .join(Opportunity, Opportunity.opportunity_id == GrantApplication.opportunity_id)
@@ -130,21 +133,39 @@ def _read_items(
         statement = statement.where(activity_date >= start_date)
     if end_date is not None:
         statement = statement.where(activity_date <= end_date)
-    records = db.execute(
-        statement.order_by(GrantApplication.application_cycle.desc(), GrantApplication.id.desc())
-    ).all()
+    total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
+    ordered = statement.order_by(GrantApplication.application_cycle.desc(), GrantApplication.id.desc())
+    if limit is not None:
+        ordered = ordered.limit(limit).offset(offset)
+    records = db.execute(ordered).all()
+    if not records:
+        return int(total), []
+
+    application_ids = [application.id for application, _, _, _ in records]
+    receipt_rows = db.execute(
+        select(GrantReceipt)
+        .where(GrantReceipt.application_id.in_(application_ids))
+        .order_by(GrantReceipt.application_id, GrantReceipt.received_on, GrantReceipt.id)
+    ).scalars().all()
+    events_rows = db.execute(
+        select(ApplicationStatusEvent)
+        .where(ApplicationStatusEvent.application_id.in_(application_ids))
+        .order_by(ApplicationStatusEvent.application_id, ApplicationStatusEvent.id.desc())
+    ).scalars().all()
+
+    receipts_by_application: dict[int, list[GrantReceipt]] = defaultdict(list)
+    for receipt in receipt_rows:
+        receipts_by_application[receipt.application_id].append(receipt)
+
+    history_by_application: dict[int, list[ApplicationStatusEvent]] = defaultdict(list)
+    for event in events_rows:
+        history_by_application[event.application_id].append(event)
+
     items = []
     for application, title, funder, program in records:
-        receipt_rows = db.scalars(
-            select(GrantReceipt).where(GrantReceipt.application_id == application.id)
-            .order_by(GrantReceipt.received_on, GrantReceipt.id)
-        ).all()
-        history = db.scalars(
-            select(ApplicationStatusEvent).where(
-                ApplicationStatusEvent.application_id == application.id
-            ).order_by(ApplicationStatusEvent.id.desc())
-        ).all()
-        received = sum((receipt.amount for receipt in receipt_rows), Decimal(0))
+        receipt_rows_for_app = receipts_by_application.get(application.id, [])
+        history = history_by_application.get(application.id, [])
+        received = sum((receipt.amount for receipt in receipt_rows_for_app), Decimal(0))
         items.append({
             "id": application.id,
             "opportunity_id": application.opportunity_id,
@@ -167,7 +188,7 @@ def _read_items(
             "receipts": [
                 {"id": receipt.id, "amount": receipt.amount, "received_on": receipt.received_on,
                  "note": receipt.note}
-                for receipt in receipt_rows
+                for receipt in receipt_rows_for_app
             ],
             "history": [
                 {"field": event.field, "from_value": event.from_value, "to_value": event.to_value,
@@ -175,7 +196,7 @@ def _read_items(
                 for event in history
             ],
         })
-    return items
+    return int(total), items
 
 
 @router.get("")
@@ -185,15 +206,28 @@ def list_applications(
     cycle: int | None = Query(default=None, ge=2000, le=2200),
     start_date: date | None = None,
     end_date: date | None = None,
+    limit: int = Query(default=25, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    page: int | None = Query(default=None, ge=1),
+    page_size: int | None = Query(default=None, ge=1, le=200),
     db: Session = Depends(get_db),
 ) -> dict:
     if start_date and end_date and start_date > end_date:
         raise HTTPException(422, "start_date must be on or before end_date.")
-    items = _read_items(
-        db, opportunity_id=opportunity_id, cycle=cycle,
-        start_date=start_date, end_date=end_date,
+    if page_size is not None:
+        limit = page_size
+    if page is not None:
+        offset = (page - 1) * limit
+    total, items = _read_items(
+        db,
+        opportunity_id=opportunity_id,
+        cycle=cycle,
+        start_date=start_date,
+        end_date=end_date,
+        limit=limit,
+        offset=offset,
     )
-    return {"items": items, "total": len(items)}
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
 @router.post("/opportunities/{opportunity_id}", status_code=201)

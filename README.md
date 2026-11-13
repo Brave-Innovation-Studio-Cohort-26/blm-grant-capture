@@ -220,6 +220,8 @@ python -m unittest discover -s tests -p "test_*.py" -v
 node tests/pipeline_view_test.js
 ```
 
+The PostgreSQL retry/concurrency tests run when `TEST_DATABASE_URL` points to a disposable database initialized by `python tests/validate_postgres_migrations.py`. The GitHub Actions workflow starts PostgreSQL, validates the schema/migrations and role grants, then runs the full suite.
+
 ## Running the worker
 
 The project includes a scheduled ingestion worker that claims and processes a pending Gmail message at a time.

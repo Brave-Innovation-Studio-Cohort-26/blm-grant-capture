@@ -8,6 +8,6 @@
     ? Number(requestedPort)
     : 8010;
   window.GRANT_API_BASE = isLocal
-    ? "http://" + apiHost + ":" + apiPort + "/api"
+    ? "https://" + apiHost + ":" + apiPort + "/api"
     : "/api";
 })();

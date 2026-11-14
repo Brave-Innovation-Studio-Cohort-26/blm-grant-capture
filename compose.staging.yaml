@@ -1,0 +1,58 @@
+# Coolify staging deployment. Supabase remains managed externally.
+# Configure dashboard/.env on the VPS; never commit real credentials.
+services:
+  web:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    env_file:
+      - ./dashboard/.env
+    environment:
+      AUTH_COOKIE_SECURE: "true"
+      LOG_LEVEL: INFO
+      CORS_ORIGINS: ""
+    expose:
+      - "8000"
+    restart: unless-stopped
+    init: true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - app
+
+  # One bounded ingestion run. Trigger it from a Coolify Scheduled Task:
+  # docker compose -f compose.staging.yaml run --rm worker
+  worker:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    env_file:
+      - ./dashboard/.env
+    environment:
+      LOG_LEVEL: INFO
+    command: ["python", "-m", "app.run_worker"]
+    profiles:
+      - scheduled
+    restart: "no"
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - app
+
+networks:
+  app:
+    driver: bridge

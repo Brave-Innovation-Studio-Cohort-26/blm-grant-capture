@@ -7,7 +7,7 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character];
     });
   };
-  var configuredBase = window.GRANT_API_BASE || "http://127.0.0.1:8000/api";
+  var configuredBase = window.GRANT_API_BASE || (window.location.origin ? window.location.origin + "/api" : "http://127.0.0.1:8001/api");
   var apiBase = "";
   var apiLimit = 10;
   var apiOffset = 0;

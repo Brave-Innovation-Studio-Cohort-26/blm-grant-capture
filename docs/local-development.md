@@ -1,0 +1,63 @@
+# Local development
+
+## Prerequisites
+
+- Python 3.12
+- Node.js 20 or later
+- PostgreSQL for API and integration tests
+- Supabase project credentials for auth and hosted database workflows
+- Gmail OAuth credentials only for live ingestion
+
+## Setup
+
+```powershell
+cd dashboard
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+py -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Start the API:
+
+```powershell
+py -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Open `http://127.0.0.1:8000/`.
+
+## Environment variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `API_DATABASE_URL` | API and database workflows | Web API SQLAlchemy connection |
+| `WORKER_DATABASE_URL` | Worker and ingestion workflows | Worker SQLAlchemy connection |
+| `SUPABASE_URL` | Authentication | Supabase Auth project URL |
+| `SUPABASE_ANON_KEY` | Authentication | Supabase Auth anon key |
+| `CRON_SECRET` | Scheduled ingestion | Bearer secret; minimum 32 characters |
+| `AUTH_COOKIE_SECURE` | Production | Set `true` in production; `false` only for local HTTP |
+| `CORS_ORIGINS` | Separate frontend origins | Comma-separated exact origins |
+| `GMAIL_CLIENT_ID` | Gmail ingestion | OAuth client ID |
+| `GMAIL_CLIENT_SECRET` | Gmail ingestion | OAuth client secret |
+| `GMAIL_REFRESH_TOKEN` | Gmail ingestion | Gmail refresh token |
+| `GMAIL_LABEL` | Optional | Gmail label; default `opportunities` |
+| `GMAIL_SCAN_MAX_PAGES` | Optional | Maximum scan pages; default 10 |
+| `LLM_PROVIDER` | Optional | `gemini` or `ollama`; default `gemini` |
+| `GEMINI_API_KEY` | Gemini extraction | Gemini API key |
+| `GEMINI_MODEL` | Optional | Default `gemini-2.5-flash` |
+| `OLLAMA_URL` | Ollama extraction | Ollama base URL |
+| `OLLAMA_MODEL` | Ollama extraction | Ollama model |
+| `OLLAMA_CONTEXT` | Optional | Ollama context size |
+| `OLLAMA_TIMEOUT` | Optional | Timeout in seconds |
+| `SUPABASE_STORAGE_BUCKET` | Attachment storage | Private storage bucket |
+| `SUPABASE_S3_ENDPOINT` | Attachment storage | S3-compatible endpoint |
+| `SUPABASE_S3_ACCESS_KEY` | Attachment storage | Storage access key |
+| `SUPABASE_S3_SECRET_KEY` | Attachment storage | Storage secret key |
+| `SUPABASE_S3_REGION` | Optional | Default `us-east-1` |
+| `LOG_LEVEL` | Optional | Python log level; default `INFO` |
+
+Never commit real credentials. `.env` is excluded from source control.
+
+## Database setup
+
+Apply `dashboard/supabase/schema.sql`, then the numbered migrations in `dashboard/supabase/migrations/` in order.

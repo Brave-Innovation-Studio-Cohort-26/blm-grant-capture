@@ -1,0 +1,36 @@
+# Testing
+
+## Frontend behavior
+
+From `dashboard`:
+
+```bash
+node tests/pipeline_view_test.js
+```
+
+This verifies pipeline copy, lifecycle stages, financial values, filters, role behavior, signed-out behavior, and stage navigation.
+
+## Backend tests
+
+From the repository root:
+
+```bash
+python -m unittest discover -s dashboard/tests -p "test_*.py" -v
+python -m compileall -q dashboard/app dashboard/tests
+```
+
+## PostgreSQL integration tests
+
+Set a disposable database URL:
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/grants_test
+python dashboard/tests/validate_postgres_migrations.py
+python -m unittest discover -s dashboard/tests -p "test_*.py" -v
+```
+
+Do not use shared or production data for `TEST_DATABASE_URL`.
+
+## CI
+
+GitHub Actions uses PostgreSQL 16, Python 3.12, and Node.js 20 to validate migrations, run backend tests, compile Python, and run the frontend pipeline test.

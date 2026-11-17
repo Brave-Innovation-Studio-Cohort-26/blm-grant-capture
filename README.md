@@ -130,7 +130,7 @@ The schema lives under `dashboard/supabase` and the ORM models live under `dashb
 
 ## Tech stack
 
-- Python 3.11+
+- Python 3.12 (CI-tested)
 - FastAPI
 - SQLAlchemy + PostgreSQL / Supabase
 - Google APIs for Gmail integration
@@ -165,6 +165,18 @@ The schema lives under `dashboard/supabase` and the ORM models live under `dashb
 │       └── migrations/
 └── .gitignore
 ```
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Local development](docs/local-development.md)
+- [API guide](docs/api.md)
+- [Deployment runbook](docs/deployment.md)
+- [Operations runbook](docs/operations.md)
+- [Testing guide](docs/testing.md)
+- [User guide](docs/user-guide.md)
+- [Contributor guide](docs/contributing.md)
+- [Changelog](CHANGELOG.md)
 
 ## Local setup
 
@@ -262,7 +274,7 @@ Typical deployment pattern:
 
 ## Notes
 
-This is a working operational pipeline, not just a toy prototype. It is designed to run in a production-like environment with real Gmail access, LLM extraction, and Supabase-backed persistence.
+This repository contains an operational grant pipeline with real Gmail ingestion, LLM extraction, Supabase-backed persistence, and role-aware dashboard workflows. Hosted staging and end-to-end acceptance with real credentials have not been established solely from the repository or automated unit tests.
 
 Before running it in a real environment, ensure the following are correctly configured:
 

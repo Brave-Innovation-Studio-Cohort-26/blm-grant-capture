@@ -1,6 +1,6 @@
 # Workflow: find, review, and qualify a grant
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; business policy pending approval where noted) | Audience: contributors and grant writers | Owner: Foundation grant workflow owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; business policy pending approval where noted) | Audience: contributors and grant writers | Owner: Foundation grant workflow owner (individual/contact to be designated).
 
 ## Before you start
 

@@ -34,6 +34,14 @@ flowchart LR
 6. Compatible records are merged with existing opportunities.
 7. Users review and advance grants through the lifecycle.
 
+## Trust boundaries and credentials
+
+- The browser communicates with FastAPI over HTTP(S); it does not connect directly to PostgreSQL.
+- Supabase Auth authenticates individual users. The backend validates session cookies and enforces each user's application role.
+- `API_DATABASE_URL` connects as `grants_api`, which has read-only application-table permissions. `WORKER_DATABASE_URL` connects as `grants_app`, which is used for writes and worker operations. Keep both database URLs server-side.
+- Gmail OAuth refresh credentials, LLM provider keys, Supabase Storage S3 credentials, and `CRON_SECRET` are also server-side secrets.
+- Opportunity email and attachment text may be sent to the configured LLM provider for extraction. Use only provider configuration and data handling approved by the organization.
+
 ## Reliability notes
 
-Failed ingestion runs use delays starting at 60 seconds and grow exponentially to a one-hour maximum. After five attempts, a run moves to `dead_letter`. The worker claims one message per invocation. The retry endpoint requires an administrator.
+The retry policy starts at 60 seconds and doubles, with a one-hour cap. The current five-attempt limit means a failed run retries after 60, 120, 240, and 480 seconds; it moves to `dead_letter` after the fifth failed attempt. Each worker invocation processes no more than one message. With the current daily schedule, the system cannot keep up if the labelled-message backlog grows by more than one eligible message per day. Schedule activation and actual deployment capacity must be verified in the hosting environment.

@@ -13,6 +13,20 @@ This repository contains a grant opportunity capture and review system built aro
 - Opens the Opportunities list filtered to the selected lifecycle stage when a user clicks an hourglass stage
 - Supports scheduled processing through a Vercel cron job
 
+> **Ingestion capacity:** Each `/api/cron/ingest` invocation processes no more than one Gmail message. The current repository schedule is daily at 07:00 UTC. If messages arrive faster than one per day, the backlog can grow; the schedule is configuration, not proof that a hosted deployment is active or keeping up.
+
+## Start here
+
+New to the dashboard? Start with [First 10 minutes](docs/quick-start.md), then use the task walkthroughs:
+
+- [Find, review, and qualify a grant](docs/workflows/review-and-qualify.md)
+- [Track applications, decisions, and payments](docs/workflows/applications-and-awards.md)
+- [Run and export reports](docs/workflows/reporting.md)
+- [Troubleshoot common problems](docs/troubleshooting.md)
+- [Grant lifecycle and terminology](docs/glossary.md)
+
+Technical and admin references are collected in [the documentation index](docs/README.md).
+
 ## High-level architecture
 
 The project is organized into a few main parts:
@@ -40,7 +54,7 @@ For each candidate message, the worker:
 - extracts and stores each attachment
 - parses the email body and headers to determine subject, sender, and structured message fields
 
-Failed messages use exponential backoff (starting at one minute), with a maximum of five automatic attempts. Runs that exceed the limit are moved to `dead_letter`; deferred and dead-letter messages are skipped while the worker scans for another eligible message. An administrator can retry a failed or dead-letter run with `POST /api/ingestion-runs/{message_id}/retry`, which resets its attempt counter.
+Failed messages use exponential backoff (starting at one minute), with a maximum of five automatic attempts. After the fifth failed attempt a run moves to `dead_letter`; deferred and dead-letter messages are skipped while the worker scans for another eligible message. An administrator can retry a failed or dead-letter run with `POST /api/ingestion-runs/{message_id}/retry`, which resets its attempt counter.
 
 This logic lives in the orchestration and ingestion layers under `dashboard/app/orchestration/` and `dashboard/app/ingestion/`.
 
@@ -107,7 +121,7 @@ The frontend in `dashboard/public` renders the dashboard as a static interface t
 The complete workflow looks like this:
 
 1. Email arrives in Gmail and is labeled for processing
-2. Cron job triggers a one-message ingestion run
+2. The configured Vercel Cron schedule requests one-message ingestion (current repository schedule: 07:00 UTC daily; hosted schedule activation is deployment-dependent)
 3. Message is claimed and stored
 4. Attachments are saved and parsed
 5. Source text is enriched and sent to the LLM
@@ -168,13 +182,19 @@ The schema lives under `dashboard/supabase` and the ORM models live under `dashb
 
 ## Documentation
 
+- [Documentation index](docs/README.md)
+- [First 10 minutes](docs/quick-start.md)
+- [User guide](docs/user-guide.md)
+- [Workflows](docs/workflows/review-and-qualify.md)
+- [Glossary](docs/glossary.md)
+- [Troubleshooting](docs/troubleshooting.md)
 - [Architecture](docs/architecture.md)
 - [Local development](docs/local-development.md)
 - [API guide](docs/api.md)
 - [Deployment runbook](docs/deployment.md)
 - [Operations runbook](docs/operations.md)
+- [Security and privacy](docs/security-and-privacy.md)
 - [Testing guide](docs/testing.md)
-- [User guide](docs/user-guide.md)
 - [Contributor guide](docs/contributing.md)
 - [Changelog](CHANGELOG.md)
 

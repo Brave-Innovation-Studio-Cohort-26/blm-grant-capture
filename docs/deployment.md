@@ -2,7 +2,7 @@
 
 ## Vercel
 
-The repository deploys `dashboard/app/main.py` as the serverless FastAPI app. `dashboard/vercel.json` schedules `/api/cron/ingest` daily at 07:00 UTC.
+The repository configures `dashboard/app/main.py` as the serverless FastAPI app. The current `dashboard/vercel.json` schedule requests `/api/cron/ingest` daily at 07:00 UTC. This is repository configuration, not a guarantee that a Vercel project has deployed it, enabled Cron, or is successfully invoking it. Each invocation processes at most one Gmail message.
 
 Before deployment:
 
@@ -23,11 +23,12 @@ After deployment:
 
 1. Verify `GET /api/health`.
 2. Verify login and logout.
-3. Verify the dashboard loads without CSP or CORS errors.
+3. Verify the dashboard loads without CSP or CORS errors. `dashboard/vercel.json` declares the Content-Security-Policy; inspect the deployed response headers and browser console rather than assuming the configured header is live.
 4. Verify opportunity and pipeline database requests.
 5. Run the cron route manually with the secret.
 6. Verify a controlled ingestion run and attachment storage.
 7. Exercise the retry and dead-letter states with controlled failures.
+8. Verify the Cron schedule is active and compare incoming labelled messages with completed ingestion runs to detect backlog growth.
 
 ## Rollback
 

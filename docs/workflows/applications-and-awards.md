@@ -1,6 +1,6 @@
 # Workflow: track applications, decisions, and payments
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; business policy pending approval where noted) | Audience: contributors, grant writers, and admins | Owner: Foundation grant workflow owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; business policy pending approval where noted) | Audience: contributors, grant writers, and admins | Owner: Foundation grant workflow owner (individual/contact to be designated).
 
 ## Start an application cycle
 

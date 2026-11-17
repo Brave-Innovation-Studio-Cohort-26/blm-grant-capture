@@ -1,6 +1,6 @@
 # Grant dashboard user guide
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; business policy pending approval where noted) | Audience: Foundation staff, reviewers, and grant writers | Owner: Foundation grant workflow owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; business policy pending approval where noted) | Audience: Foundation staff, reviewers, and grant writers | Owner: Foundation grant workflow owner (individual/contact to be designated).
 
 This guide explains the current dashboard workflows for Foundation staff. It is based on the repository UI, not a promise that every hosted deployment has the same data or configuration.
 

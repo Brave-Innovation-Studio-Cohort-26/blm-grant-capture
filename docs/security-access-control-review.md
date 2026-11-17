@@ -1,8 +1,8 @@
 # Security and access-control verification
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (repository configuration checked; no live deployment verification) | Audience: security reviewers and service administrators | Owner: security/service owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (repository configuration checked; no live deployment verification) | Audience: security reviewers and service administrators | Owner: security/service owner (individual/contact to be designated).
 
-Audit target: `ez-v2-review` (original code-review baseline `dc25b3cf348db846945ab8d618d30ae0dbf489fe`; documentation/configuration reconciliation checked against `7086886`).
+Audit target: `ez-v2-review` (original code-review baseline `dc25b3cf348db846945ab8d618d30ae0dbf489fe`; documentation/configuration reconciliation checked against `851b648`).
 This is a code/configuration review, not a penetration test or hosted-provider certification.
 
 ## Verified controls
@@ -18,7 +18,7 @@ This is a code/configuration review, not a penetration test or hosted-provider c
 
 ## Configured response-header behavior
 
-At source revision `7086886`, the FastAPI `SecurityHeadersMiddleware` adds baseline browser response headers and disables caching for API responses. It does **not** add a Content-Security-Policy. Separately, `dashboard/vercel.json` declares a CSP for Vercel responses:
+At source revision `851b648`, the FastAPI `SecurityHeadersMiddleware` adds baseline browser response headers and disables caching for API responses. It does **not** add a Content-Security-Policy. Separately, `dashboard/vercel.json` declares a CSP for Vercel responses:
 
 ```text
 default-src 'self';

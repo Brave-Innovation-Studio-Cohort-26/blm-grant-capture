@@ -14,7 +14,7 @@ from app.opportunities.normalization import normalize_identity
 
 def _normalized_sql(column):
     """Match normalize_identity's case/whitespace behavior in PostgreSQL."""
-    return func.lower(func.regexp_replace(func.trim(column), r"\\s+", " ", "g"))
+    return func.lower(func.regexp_replace(func.trim(column), r"\s+", " ", "g"))
 
 
 def find_opportunity(db: Session, title: str, funder: str | None) -> Opportunity | None:

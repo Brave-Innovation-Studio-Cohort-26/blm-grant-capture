@@ -1,6 +1,21 @@
 # Troubleshooting
 
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; support contacts not configured in repository) | Audience: Foundation dashboard users and administrators | Owner: workspace support/service owner (individual/contact to be designated).
+
 If an issue persists, contact the workspace administrator or the designated grant workflow owner. Include the dashboard section, grant title or application cycle, approximate time, and exact displayed error. Do not send passwords, session cookies, API keys, or sensitive source documents through an unapproved channel.
+
+## Who to contact
+
+| Problem area | Owner |
+| --- | --- |
+| Sign-in, account, or role assignment | Workspace administrator |
+| Grant details, fit, eligibility, or a workflow decision | Foundation grant workflow owner |
+| Application preparation, award record, or payment entry | Grant workflow owner; finance contact for financial-record discrepancies |
+| Gmail ingestion, LLM extraction, or stored attachments | Service operations owner |
+| Dashboard outage, deployment, or response-header warning | Deployment/service owner |
+| Suspected credential or data exposure | Organization security/incident contact immediately |
+
+This repository does not contain individual names or approved contact channels. Ask the organization to publish them before staff rely on this guide for escalation.
 
 | What you see | What to check | Next step |
 | --- | --- | --- |

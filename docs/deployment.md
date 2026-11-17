@@ -1,5 +1,7 @@
 # Deployment runbook
 
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; no release version is declared) | Audience: deployment owners | Owner: deployment owner (individual/contact to be designated).
+
 ## Vercel
 
 The repository configures `dashboard/app/main.py` as the serverless FastAPI app. The current `dashboard/vercel.json` schedule requests `/api/cron/ingest` daily at 07:00 UTC. This is repository configuration, not a guarantee that a Vercel project has deployed it, enabled Cron, or is successfully invoking it. Each invocation processes at most one Gmail message.
@@ -23,7 +25,7 @@ After deployment:
 
 1. Verify `GET /api/health`.
 2. Verify login and logout.
-3. Verify the dashboard loads without CSP or CORS errors. `dashboard/vercel.json` declares the Content-Security-Policy; inspect the deployed response headers and browser console rather than assuming the configured header is live.
+3. Verify the dashboard loads without CSP or CORS errors. `dashboard/vercel.json` declares CSP, while FastAPI middleware adds baseline headers separately. Compare the deployed response with both sources, especially the conflicting Referrer-Policy values (`no-referrer` in Vercel and `strict-origin-when-cross-origin` in middleware). See [Security and privacy](security-and-privacy.md).
 4. Verify opportunity and pipeline database requests.
 5. Run the cron route manually with the secret.
 6. Verify a controlled ingestion run and attachment storage.

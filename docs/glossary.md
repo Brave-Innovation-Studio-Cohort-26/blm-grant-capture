@@ -1,6 +1,10 @@
 # Grant lifecycle and glossary
 
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; no release version is declared) | Audience: Foundation staff and grant writers | Owner: Foundation grant workflow owner (individual/contact to be designated).
+
 ## Grant stages
+
+> **Policy boundary:** Stage names and current application behavior are documented here. Detailed Grant Setup, Grant Activation and Stewardship exit requirements remain subject to Foundation approval. The stage descriptions below are operational summaries, not approved exit criteria.
 
 | Stage | Meaning in this dashboard |
 | --- | --- |

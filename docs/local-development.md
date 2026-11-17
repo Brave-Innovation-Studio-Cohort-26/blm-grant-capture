@@ -1,5 +1,7 @@
 # Local development
 
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; no release version is declared) | Audience: developers setting up the project locally | Owner: developer experience owner (individual/contact to be designated).
+
 ## Prerequisites
 
 - Python 3.12

@@ -1,5 +1,20 @@
 # Documentation index
 
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; no release version is declared) | Audience: all readers | Owner: documentation maintainer (individual/contact to be designated).
+
+## Keeping these guides current
+
+Every guide in `docs/` must begin with a document-control line containing:
+
+- **Last verified** date.
+- **Applicable version/revision** checked against. Use the product release if one exists; otherwise identify the source commit and say that no release version is declared.
+- **Intended audience**.
+- **Owner** responsible for reviewing changes. Record the accountable role and named person or approved contact channel when assigned.
+
+The current source baseline for this documentation pass is `7086886`; it is not a product release number. Owner roles below are proposed responsibility assignments, not named organizational contacts. The organization must designate people and support channels before using escalation guidance as an operational contact list.
+
+When code, UI labels, permissions, deployment configuration, or business policy changes, update the affected guide and its verification metadata in the same change. Verify technical instructions against code/tests; verify business requirements with an approved Foundation decision. Keep screenshots limited to current staging views with synthetic or properly redacted data, and label their capture date and applicable UI version. Do not present visual references from other products as screenshots of this dashboard.
+
 ## Using the dashboard
 
 - [First 10 minutes](quick-start.md)
@@ -23,6 +38,11 @@
 - [Deployment runbook](deployment.md)
 - [Operations runbook](operations.md)
 - [Security and privacy](security-and-privacy.md)
+- [Security and access-control review](security-access-control-review.md)
+
+## Foundation policy review
+
+- [Grant lifecycle requirements draft](grant-lifecycle-requirements-review.md) — proposed requirements awaiting project-owner approval; not Foundation policy.
 
 For account access, grants, application recording, and support, begin with [First 10 minutes](quick-start.md) rather than the technical references.
 

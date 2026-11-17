@@ -1,7 +1,7 @@
 """Baseline browser security headers for the dashboard.
 
-The frontend currently uses inline scripts/styles, so this middleware deliberately
-does not ship a Content-Security-Policy until those assets can be nonce/hash based.
+This middleware does not set a Content-Security-Policy. Vercel also declares a
+separate CSP in dashboard/vercel.json; verify the effective headers when deployed.
 """
 from __future__ import annotations
 

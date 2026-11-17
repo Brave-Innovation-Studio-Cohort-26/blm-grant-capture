@@ -1,5 +1,7 @@
 # Workflow: find, review, and qualify a grant
 
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; business policy pending approval where noted) | Audience: contributors and grant writers | Owner: Foundation grant workflow owner (individual/contact to be designated).
+
 ## Before you start
 
 - Sign in with your organization account.
@@ -48,6 +50,8 @@ The API rejects qualification if a required detail is missing or confirmation is
 - At Award Notification, a grant writer records **Won** or **Lost**.
 - A lost grant stays at Award Notification. A won grant can move to Grant Setup, Grant Activation, and Stewardship & Reporting.
 - Review the event/history display after a change. If the grant changed concurrently, reload and verify its current stage before trying again.
+
+> **Policy boundary:** Stage names and current application behavior are documented here. Detailed Grant Setup, Grant Activation and Stewardship exit requirements remain subject to Foundation approval.
 
 ## If the action is blocked
 

@@ -1,5 +1,7 @@
 # Architecture
 
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; no release version is declared) | Audience: developers and technical reviewers | Owner: application/technical owner (individual/contact to be designated).
+
 ```mermaid
 flowchart LR
     Gmail[Gmail label] --> Ingestion[Gmail ingestion]

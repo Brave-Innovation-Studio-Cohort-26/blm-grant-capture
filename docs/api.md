@@ -1,5 +1,7 @@
 # API guide
 
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; no release version is declared) | Audience: API integrators and backend developers | Owner: API maintainer (individual/contact to be designated).
+
 FastAPI exposes interactive documentation at `/docs` and OpenAPI JSON at `/openapi.json` when the service is running.
 
 ## Authentication and access
@@ -77,6 +79,8 @@ Example response:
 ```
 
 `GET /api/opportunities/{id}` returns the opportunity with `requirements` and `documents` arrays. Document responses contain metadata, including filenames; the API guide does not imply the dashboard can download the source files.
+
+Pagination is offset-based. To fetch the second page of 25 records, request `GET /api/opportunities?limit=25&offset=25`. Use the response's `total`, `limit`, and `offset` values to determine whether another page exists. `/api/pipeline/grants` uses the same limit/offset pattern.
 
 ## Pipeline
 
@@ -170,6 +174,32 @@ Record a payment with `POST /api/applications/{id}/receipts`:
 
 Application creation and updates require contributor or higher. Decisions and receipts require grant writer or admin. A decision requires submission; approval requires an award amount; receipt totals cannot exceed the award.
 
+## Mutation permission reference
+
+All entries below require an authenticated user session unless stated otherwise. The API remains the enforcement boundary; hidden or disabled UI controls do not replace these checks.
+
+| Mutation endpoint | Minimum role / credential | Notes |
+| --- | --- | --- |
+| `POST /api/auth/login` | No prior session | Organization Supabase credentials |
+| `POST /api/auth/logout` | Authenticated user | Clears session |
+| `POST /api/pipeline/opportunities` | Contributor | Adds a New Suspects opportunity |
+| `POST /api/pipeline/opportunities/{id}/transition` | Grant writer for fit/qualification; contributor for later transitions | Stage rules and required fields also apply |
+| `POST /api/pipeline/opportunities/{id}/award` | Grant writer | Records Won/Lost at Award Notification |
+| `POST /api/pipeline/opportunities/{id}/details` | Contributor | Server accepts supported detail edits; current UI exposes a smaller subset |
+| `POST /api/pipeline/tasks` | Contributor | Task requires title and due date |
+| `POST /api/pipeline/tasks/{id}/update` | Contributor | Update task fields |
+| `POST /api/pipeline/tasks/{id}/delete` | Contributor | Returns `204 No Content` |
+| `POST /api/applications/opportunities/{id}` | Contributor | Creates a cycle-specific application |
+| `PATCH /api/applications/{id}` | Contributor | Updates preparation status/requested amount |
+| `POST /api/applications/{id}/decision` | Grant writer | Requires submitted application |
+| `POST /api/applications/{id}/receipts` | Grant writer | Requires approved award and valid receipt amount/date |
+| `POST /api/pipeline/roles` | Admin | `role: null` removes explicit role assignment (default becomes Viewer); an admin cannot remove their own admin role |
+| `POST /api/pipeline/imports/legacy-backup` | Admin | One-time legacy backup import |
+| `POST /api/ingestion-runs/{message_id}/retry` | Admin | Only failed/dead-letter runs |
+| `GET /api/cron/ingest` | Bearer `CRON_SECRET` | Service credential, not an end-user role; processes at most one message |
+
+`GET /api/pipeline/roles` is also admin-only. `GET /api/ingestion-runs` and other business reads require authentication but are available to all application roles.
+
 ## Reporting, ingestion, and common errors
 
 - `GET /api/reports/portfolio` accepts optional `cycle`, `start_date`, and `end_date`. The date range filters using submitted date, or created date if not submitted.
@@ -189,5 +219,41 @@ Common responses:
 | 409 | Duplicate cycle, stale grant version, or invalid current state |
 | 422 | Missing/invalid input or a lifecycle gate not met |
 | 503 | Required service configuration unavailable |
+
+Representative error bodies:
+
+**403 — role is insufficient**
+
+```json
+{
+  "detail": {
+    "code": "forbidden",
+    "message": "Only a grant writer can confirm that an opportunity fits. Your role is viewer.",
+    "fields": []
+  }
+}
+```
+
+**409 — stale grant version**
+
+```json
+{
+  "detail": "This grant was changed by someone else. Reload and try again."
+}
+```
+
+**422 — qualification gate not met**
+
+```json
+{
+  "detail": {
+    "code": "gate_not_met",
+    "message": "Provide the timeline or cycle, amount, application due date, and decision process, and confirm they were verified.",
+    "fields": ["deadline", "confirmed"]
+  }
+}
+```
+
+The `fields` array varies with the submitted data. Request-schema validation errors can use FastAPI's standard validation-error format instead of this lifecycle-gate shape.
 
 Use the running service's OpenAPI document as the definitive schema reference; examples above are illustrative, not live records.

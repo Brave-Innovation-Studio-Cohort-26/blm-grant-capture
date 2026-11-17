@@ -1,6 +1,8 @@
 # Security and access-control verification
 
-Audit target: `ez-v2-review` (baseline commit `dc25b3cf348db846945ab8d618d30ae0dbf489fe`).
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (repository configuration checked; no live deployment verification) | Audience: security reviewers and service administrators | Owner: security/service owner (individual/contact to be designated).
+
+Audit target: `ez-v2-review` (original code-review baseline `dc25b3cf348db846945ab8d618d30ae0dbf489fe`; documentation/configuration reconciliation checked against `7086886`).
 This is a code/configuration review, not a penetration test or hosted-provider certification.
 
 ## Verified controls
@@ -14,27 +16,49 @@ This is a code/configuration review, not a penetration test or hosted-provider c
 - Database URLs require the Supabase transaction pooler, port 6543, and `sslmode=require`.
 - Request models generally reject unknown fields; CSV exports neutralize formula-leading values.
 
-## Safe code improvement in this change
+## Configured response-header behavior
 
-Added baseline browser security response headers and disabled caching for API responses. A Content-Security-Policy is intentionally not asserted because the current frontend contains inline scripts/styles; a restrictive policy would break the UI unless assets are migrated to nonce/hash-based loading.
+At source revision `7086886`, the FastAPI `SecurityHeadersMiddleware` adds baseline browser response headers and disables caching for API responses. It does **not** add a Content-Security-Policy. Separately, `dashboard/vercel.json` declares a CSP for Vercel responses:
+
+```text
+default-src 'self';
+script-src 'self';
+style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+font-src https://fonts.gstatic.com;
+img-src 'self' data:;
+connect-src 'self';
+frame-ancestors 'none';
+base-uri 'self';
+form-action 'self'
+```
+
+The configured policy permits inline styles used by the interface but does not permit inline scripts. It is repository configuration, not proof the deployed site emits or successfully enforces it. The deployed page and browser console still need verification.
+
+There is also a response-header discrepancy: Vercel config sets `Referrer-Policy: no-referrer`, while the ASGI middleware sets `Referrer-Policy: strict-origin-when-cross-origin`. The final value or values depend on how the hosting layer combines headers; this review has not inspected a live deployment and does not claim which policy wins.
+
+The app middleware also sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, and `Cross-Origin-Opener-Policy: same-origin`; API responses additionally receive `Cache-Control: no-store` and `Pragma: no-cache`. Vercel config independently declares CSP, X-Content-Type-Options, Referrer-Policy, X-Frame-Options, and Permissions-Policy. Existing unit tests exercise the ASGI middleware only, not Vercel's final response.
+
+To verify a deployment, inspect both the dashboard and API response headers (for example with `curl -sS -D - -o NUL https://your-deployed-host/` and `/api/health`) and check DevTools for CSP violations. Confirm the effective Referrer-Policy and whether headers are duplicated. Repeat after changes to either Vercel configuration or app middleware. Do not treat either configured source as proof of the deployed result.
 
 ## Findings and follow-up
 
-1. **High — source branch is unprotected.** GitHub's branch endpoint reported `protected: false`, protection disabled, and no required status checks for `ez-v2-review`. Repository admin should enable PR-only changes, require the Tests workflow, require at least one approval (if team size permits), dismiss stale approvals, and restrict force-push/deletion.
+1. **High — source branch protection needs rechecking.** The original GitHub branch query reported `protected: false`, protection disabled, and no required status checks for `ez-v2-review`; this branch setting was not rechecked against the hosting service on 2026-11-17. Repository admin should verify current settings and, if still unprotected, enable PR-only changes, require the Tests workflow, require at least one approval (if team size permits), dismiss stale approvals, and restrict force-push/deletion.
 2. **Medium — hosted Supabase RLS not verified.** Application-level role checks and separate DB credentials are visible in code, but live table grants/RLS policies and storage bucket policies require Supabase project access and must be inspected in the hosted environment.
 3. **Medium — deployment secrets/config not verified.** Confirm production `AUTH_COOKIE_SECURE=true`, strong `CRON_SECRET`, exact `CORS_ORIGINS`, least-privilege API/worker DB credentials, and no service-role key in browser variables.
 4. **Medium — MFA and login rate limiting are provider controls.** Confirm Supabase Auth MFA policy, password policy, breached-password protection where available, and abuse/rate limits for login.
 5. **Medium — audit events are incomplete for material opportunity edits.** Existing task `13573490134` already tracks this; do not duplicate it here.
-6. **Medium — no CSP yet.** Add after inline scripts/styles are removed or safely nonce/hash-managed.
+6. **Medium — deployed CSP and response-header precedence unverified.** CSP exists in Vercel config but is not emitted by FastAPI middleware. Verify the deployed CSP, its compatibility, duplicate/overridden headers, and the effective Referrer-Policy before sign-off. Revisit inline asset policy if the frontend changes.
 
-## Access-control behavior to preserve
+## Implemented access-control matrix
 
-- Viewer: authenticated read-only; no opportunity/application/pipeline mutations.
-- Contributor: preparation and ordinary pipeline mutations only.
-- Grant Writer: qualification, fit confirmation, award decisions and application decisions.
-- Admin: role administration and privileged operational actions.
+| Role | Current implementation |
+| --- | --- |
+| Viewer | Authenticated read/export; no opportunity, application, or pipeline mutations |
+| Contributor | Viewer capabilities plus add/edit opportunities, manage tasks, create/update applications, and ordinary later-stage transitions |
+| Grant Writer | Contributor capabilities plus fit confirmation, qualification, grant award outcomes, application decisions, and payment receipts |
+| Admin | Grant Writer capabilities plus role administration, legacy import, and failed/dead-letter ingestion retry |
 
-The role matrix above is derived from current API rules and should be validated against Foundation-approved role policy before production sign-off.
+This matrix is derived from current API checks, not a Foundation-approved policy. Validate it with the Foundation decision owner before production sign-off. The dashboard does not show a staff-facing role-management or ingestion-retry screen; those are protected API operations.
 
 ## Acceptance still required
 
@@ -43,3 +67,4 @@ The role matrix above is derived from current API rules and should be validated 
 - Supabase owner supplies sanitized evidence of RLS/table grants and private storage policies.
 - Deployment owner confirms production environment settings without sharing secret values.
 - Manual verification exercises Viewer, Contributor, Grant Writer and Admin accounts against every write endpoint.
+- Deployment owner inspects dashboard and API headers, including the CSP and conflicting Referrer-Policy values, and records browser-console compatibility results.

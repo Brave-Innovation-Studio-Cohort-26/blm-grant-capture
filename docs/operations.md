@@ -1,5 +1,7 @@
 # Operations runbook
 
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; hosting/storage procedures require environment verification) | Audience: service and database operators | Owner: service operations owner (individual/contact to be designated).
+
 ## Scheduled ingestion
 
 The cron route claims and processes **no more than one** eligible message per invocation; it does not drain a backlog. The current repository configuration requests one invocation daily at 07:00 UTC, but actual schedule activation must be verified in the hosting project. If the labelled inbox receives more than one eligible message per day, a backlog can grow indefinitely. Treat this as a service-capacity limitation and escalate to the service owner; do not promise a processing SLA based on the configured schedule alone.
@@ -10,13 +12,30 @@ Monitor ingestion run counts and states, Gmail API errors, extraction failures, 
 
 The policy's delay formula starts at 60 seconds and doubles, capped at one hour. With the configured maximum of five attempts, retries after failures 1–4 are due after 60, 120, 240, and 480 seconds. The fifth failed attempt moves the run to `dead_letter`; there is no 960-second automatic retry. A dead-letter run is not retried automatically.
 
-An administrator can retry a failed or dead-letter run:
+## Inspect and safely retry a failed ingestion run
+
+The dashboard's **Ingestion activity** table shows recent status, start time, attempts, opportunity count, and last error. It does not expose a retry button or the Gmail message ID. The retry API is administrator-only.
+
+1. In **Ingestion activity**, note the failed/dead-letter status, attempts, last error, and approximate start time.
+2. As an administrator, use an approved authenticated API client to request `GET /api/ingestion-runs?limit=100`. Match the run by start time and failure details; record its `gmail_message_id`, `status`, `attempts`, `next_retry_at`, and `last_error`. The endpoint returns at most the latest 100 runs; if the run is older, ask the database/service operator to locate it rather than querying production with an unapproved tool.
+3. Inspect the related Gmail message using the approved read-only account. Do not copy message bodies, attachments, or credentials into a ticket.
+4. If object storage is configured, have an authorized storage operator check the private bucket for:
+   - `emails/<message_id>/message.eml`
+   - `emails/<message_id>/attachments/<sanitized_filename>`
+   
+   Use Supabase Storage or the organization's approved S3-compatible admin client. Verify only the required object's presence and metadata unless content inspection is approved. Never make the bucket public to troubleshoot.
+5. Identify and resolve the underlying failure (for example, provider availability, configuration, or missing stored input). Do not retry repeatedly while the cause remains.
+6. Retry only when the run status is `failed` or `dead_letter`:
 
 ```text
 POST /api/ingestion-runs/{message_id}/retry
 ```
 
-Review the source message and attachment state before retrying a dead-letter run.
+The request uses the authenticated administrator session. A successful response resembles `{"message_id":"<id>","status":"pending"}`. This resets the attempt count and prior error fields; it does not process the email immediately.
+
+7. Verify the run is picked up by a subsequent approved worker/Cron invocation and check its new status, error, and opportunity count. Each invocation processes at most one message. If another failure occurs, stop and investigate rather than looping retries.
+
+If a message ID is not in the latest-run listing, or if you cannot verify storage access, escalate to the service/database owner. Do not paste session cookies or storage secrets into documentation or support messages.
 
 ## Database backup and restore
 
@@ -56,3 +75,15 @@ Before production restoration:
 4. Verify migrations and database role grants.
 5. Run `/api/health`.
 6. Re-enable cron only after a controlled smoke test.
+
+## Escalation ownership
+
+| Problem | First owner |
+| --- | --- |
+| Login, account, or role access | Workspace administrator |
+| Grant fit, application status, award decision, or uncertain policy | Foundation grant workflow owner |
+| Gmail, LLM provider, ingestion run, or attachment storage | Service operations owner |
+| Deployment, CSP/response headers, or outage | Deployment/service owner; security contact for suspected exposure |
+| Database restore or storage recovery | Supabase project/database owner plus service owner |
+
+Individual names and contact channels are not configured in this repository. The organization must publish the appropriate names and approved contact method before using this runbook as an incident procedure.

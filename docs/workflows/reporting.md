@@ -1,5 +1,7 @@
 # Workflow: review and export reports
 
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; no release version is declared) | Audience: Foundation staff and reporting users | Owner: Foundation reporting/workflow owner (individual/contact to be designated).
+
 1. Open **Portfolio reporting** on the Overview page.
 2. Optionally enter an **Application year**, **Submitted or created from** date, and **Through** date.
 3. Select **Run report**.

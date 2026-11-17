@@ -1,5 +1,7 @@
 # Grant dashboard user guide
 
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; business policy pending approval where noted) | Audience: Foundation staff, reviewers, and grant writers | Owner: Foundation grant workflow owner (individual/contact to be designated).
+
 This guide explains the current dashboard workflows for Foundation staff. It is based on the repository UI, not a promise that every hosted deployment has the same data or configuration.
 
 Start with [First 10 minutes](quick-start.md) if this is your first visit.
@@ -35,6 +37,8 @@ The sidebar becomes a normal page section on narrow screens. Scroll past it to r
 For a complete walkthrough, see [Find, review, and qualify a grant](workflows/review-and-qualify.md).
 
 ## Grant lifecycle and decisions
+
+> **Policy boundary:** Stage names and current application behavior are documented here. Detailed Grant Setup, Grant Activation and Stewardship exit requirements remain subject to Foundation approval.
 
 Open **Grant pipeline** to see the hourglass lifecycle. Use its **Program** and **Cycle** filters to narrow the pipeline summary. Select a stage to open the Opportunities list filtered to that stage. Use **Stage guide** for the in-product explanations.
 

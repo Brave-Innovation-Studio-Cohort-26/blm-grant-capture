@@ -1,6 +1,6 @@
 # API guide
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; no release version is declared) | Audience: API integrators and backend developers | Owner: API maintainer (individual/contact to be designated).
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; no release version is declared) | Audience: API integrators and backend developers | Owner: API maintainer (individual/contact to be designated).
 
 FastAPI exposes interactive documentation at `/docs` and OpenAPI JSON at `/openapi.json` when the service is running.
 

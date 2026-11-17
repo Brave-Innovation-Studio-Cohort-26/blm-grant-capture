@@ -1,6 +1,6 @@
 # Grant lifecycle and glossary
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (source baseline; no release version is declared) | Audience: Foundation staff and grant writers | Owner: Foundation grant workflow owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; no release version is declared) | Audience: Foundation staff and grant writers | Owner: Foundation grant workflow owner (individual/contact to be designated).
 
 ## Grant stages
 

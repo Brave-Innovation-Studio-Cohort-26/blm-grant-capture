@@ -1,6 +1,6 @@
 # Grant Lifecycle Requirements — Project Owner Review
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (implementation baseline under review; no release version is declared) | Audience: project owner and Foundation policy reviewers | Owner: project owner/decision owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (implementation baseline under review; no release version is declared) | Audience: project owner and Foundation policy reviewers | Owner: project owner/decision owner (individual/contact to be designated).
 
 **Status:** Draft for business approval — NOT an approved Foundation policy  
 **Repository branch:** `ez-v2-review`  

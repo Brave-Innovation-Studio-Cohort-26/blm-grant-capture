@@ -1,6 +1,6 @@
 # Security and privacy
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `7086886` (repository configuration checked; no live deployment verification) | Audience: Foundation users, administrators, and technical owners | Owner: security owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (repository configuration checked; no live deployment verification) | Audience: Foundation users, administrators, and technical owners | Owner: security owner (individual/contact to be designated).
 
 This guide summarizes controls visible in the repository. It is not a security certification or confirmation of a hosted deployment's configuration.
 

@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import applications, auth, cron, health, ingestion, opportunities, pipeline, reports
 from app.core.config import Settings, get_settings
+from app.core.security import SecurityHeadersMiddleware
 
 PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"
 
@@ -31,6 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Accept", "Content-Type"],
         allow_credentials=True,
     )
+    app.add_middleware(SecurityHeadersMiddleware)
     app.include_router(auth.router, prefix="/api")
     app.include_router(health.router, prefix="/api")
     app.include_router(cron.router, prefix="/api")

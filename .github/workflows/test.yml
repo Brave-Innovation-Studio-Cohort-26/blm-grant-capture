@@ -49,3 +49,12 @@ jobs:
       - name: Run frontend pipeline test
         working-directory: dashboard
         run: node tests/pipeline_view_test.js
+      - name: Install frontend test dependencies
+        working-directory: dashboard
+        run: npm ci
+      - name: Install Chromium
+        working-directory: dashboard
+        run: npx playwright install --with-deps chromium
+      - name: Run responsive and accessibility tests
+        working-directory: dashboard
+        run: npm run test:ui

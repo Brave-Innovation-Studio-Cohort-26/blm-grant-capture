@@ -11,11 +11,11 @@
   --color-surface-quiet: #ecefe8;   /* table header, disclosure, pipeline strip */
   --color-line: #dfe4dc;
   --color-ink: #203d3b;
-  --color-muted: #6e7b76;
-  --color-primary: #247d73;
+  --color-muted: #596760;
+  --color-primary: #1f6f66;
   --color-primary-tint: #e3efeb;
   --color-sage: #a3bba5;
-  --color-accent: #ca765f;
+  --color-accent: #995641;
   --color-accent-tint: #faede5;
   --color-heat-high: #cfe1d7;
   --color-heat-mid: #edf2e9;
@@ -54,6 +54,18 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 .icon { display: block; flex: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--color-ink);
+  color: #fff;
+  transform: translateY(-160%);
+}
+.skip-link:focus { transform: translateY(0); }
 
 :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .sidebar :focus-visible { outline-color: var(--color-primary-tint); }

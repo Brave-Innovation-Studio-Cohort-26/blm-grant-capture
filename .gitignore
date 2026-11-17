@@ -10,3 +10,6 @@ __pycache__/
 *.sqlite
 *.sqlite3
 local.db
+node_modules/
+dashboard/test-results/
+dashboard/playwright-report/

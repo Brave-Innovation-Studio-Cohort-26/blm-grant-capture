@@ -10,6 +10,18 @@ node tests/pipeline_view_test.js
 
 This verifies pipeline copy, lifecycle stages, financial values, filters, role behavior, signed-out behavior, and stage navigation.
 
+## Responsive and accessibility tests
+
+From `dashboard`:
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:ui
+```
+
+The Playwright suite checks seven mobile, tablet, and desktop widths, skip navigation, table header scopes, and serious or critical axe-core violations.
+
 ## Backend tests
 
 From the repository root:

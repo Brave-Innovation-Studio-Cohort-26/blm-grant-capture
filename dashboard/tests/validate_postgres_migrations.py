@@ -32,6 +32,7 @@ def main() -> None:
             (legacy_message_id, retry_message_id),
         )
         apply_sql(connection, "supabase/migrations/20261113_ingestion_retry_policy.sql")
+        apply_sql(connection, "supabase/migrations/20261118_application_integrity.sql")
         rows = connection.execute(
             """
             SELECT gmail_message_id, status, next_retry_at
@@ -77,6 +78,42 @@ def main() -> None:
         ).fetchone()[0]
         if policy_count != 1:
             raise RuntimeError("The grants_app RLS policy is missing from grants.user_roles.")
+
+        trigger_names = connection.execute(
+            "SELECT tgname FROM pg_trigger "
+            "WHERE tgrelid IN ('grants.grant_applications'::regclass, 'grants.grant_receipts'::regclass) "
+            "AND NOT tgisinternal"
+        ).fetchall()
+        if {row[0] for row in trigger_names} < {"grant_applications_integrity", "grant_receipts_integrity"}:
+            raise RuntimeError("Application/receipt integrity triggers are missing.")
+
+        opportunity_id = connection.execute(
+            "INSERT INTO grants.opportunities (title) VALUES (%s) RETURNING opportunity_id",
+            (f"integrity-test-{uuid.uuid4()}",),
+        ).fetchone()[0]
+
+        def must_reject(statement: str, params: tuple, description: str) -> None:
+            try:
+                connection.execute(statement, params)
+            except psycopg.Error:
+                return
+            raise RuntimeError(f"Database accepted invalid integrity case: {description}")
+
+        must_reject(
+            "INSERT INTO grants.grant_applications (opportunity_id, application_cycle, outcome, awarded_amount) VALUES (%s, 2026, 'approved', NULL)",
+            (opportunity_id,), "approved application without award amount",
+        )
+        application_id = connection.execute(
+            "INSERT INTO grants.grant_applications (opportunity_id, application_cycle, draft_status, outcome, awarded_amount, submitted_at) VALUES (%s, 2026, 'submitted', 'approved', 100.00, CURRENT_DATE) RETURNING id",
+            (opportunity_id,),
+        ).fetchone()[0]
+        connection.execute("INSERT INTO grants.grant_receipts (application_id, amount, received_on) VALUES (%s, 60.00, CURRENT_DATE)", (application_id,))
+        must_reject("INSERT INTO grants.grant_receipts (application_id, amount, received_on) VALUES (%s, 50.00, CURRENT_DATE)", (application_id,), "receipts exceeding award total")
+        must_reject("UPDATE grants.grant_applications SET awarded_amount = 50.00 WHERE id = %s", (application_id,), "award reduction below receipts already received")
+        must_reject("UPDATE grants.grant_applications SET outcome = 'denied', awarded_amount = NULL WHERE id = %s", (application_id,), "denying an application with recorded receipts")
+        must_reject("INSERT INTO grants.grant_receipts (application_id, amount, received_on) VALUES (%s, 1.00, CURRENT_DATE + 1)", (application_id,), "future-dated receipt")
+        connection.execute("DELETE FROM grants.grant_applications WHERE id = %s", (application_id,))
+        connection.execute("DELETE FROM grants.opportunities WHERE opportunity_id = %s", (opportunity_id,))
 
         connection.execute(
             "DELETE FROM grants.ingestion_runs WHERE gmail_message_id IN (%s, %s)",

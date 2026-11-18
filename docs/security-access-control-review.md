@@ -34,7 +34,7 @@ form-action 'self'
 
 The configured policy permits inline styles used by the interface but does not permit inline scripts. It is repository configuration, not proof the deployed site emits or successfully enforces it. The deployed page and browser console still need verification.
 
-There is also a response-header discrepancy: Vercel config sets `Referrer-Policy: no-referrer`, while the ASGI middleware sets `Referrer-Policy: strict-origin-when-cross-origin`. The final value or values depend on how the hosting layer combines headers; this review has not inspected a live deployment and does not claim which policy wins.
+The FastAPI middleware and Vercel configuration now both declare `Referrer-Policy: no-referrer`. The deployed response still needs inspection to confirm the effective header and whether the hosting layer emits duplicates.
 
 The app middleware also sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, and `Cross-Origin-Opener-Policy: same-origin`; API responses additionally receive `Cache-Control: no-store` and `Pragma: no-cache`. Vercel config independently declares CSP, X-Content-Type-Options, Referrer-Policy, X-Frame-Options, and Permissions-Policy. Existing unit tests exercise the ASGI middleware only, not Vercel's final response.
 

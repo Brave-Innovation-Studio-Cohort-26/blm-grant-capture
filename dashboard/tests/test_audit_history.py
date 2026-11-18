@@ -3,10 +3,12 @@
 from datetime import date
 from decimal import Decimal
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 from app.db.models import AuditEvent
 from app.pipeline.audit import _safe_snapshot, record_audit
+from app.api.pipeline import _snapshot
 
 
 class AuditSnapshotTests(unittest.TestCase):
@@ -45,6 +47,21 @@ class AuditSnapshotTests(unittest.TestCase):
         self.assertEqual(event.actor_email, "reviewer@example.org")
         self.assertEqual(event.before_state, {"requested_amount": "100.00"})
         self.assertEqual(event.after_state, {"requested_amount": "125.00"})
+
+
+    def test_opportunity_snapshot_includes_review_and_qualification_state(self):
+        opportunity = SimpleNamespace(
+            title="Grant", funder="Foundation", program="General/Other", cycle="2027",
+            stage=2, outcome="pending", reviewed=True, qualified=True,
+            timeline="Annual", decision_process="Board review",
+            award_amount=Decimal("1000.00"), deadline=date(2027, 1, 1),
+            notes="sensitive", status="pending", source="email", version=4,
+        )
+        snapshot = _snapshot(opportunity)
+        self.assertTrue(snapshot["reviewed"])
+        self.assertTrue(snapshot["qualified"])
+        self.assertEqual(snapshot["version"], 4)
+        self.assertEqual(snapshot["source"], "email")
 
 
 if __name__ == "__main__":

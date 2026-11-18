@@ -50,14 +50,14 @@ The policy permits inline styles and Google Fonts stylesheets but limits scripts
 | Header | FastAPI middleware | Vercel config |
 | --- | --- | --- |
 | Content-Security-Policy | Not set | Configured as above |
-| Referrer-Policy | `strict-origin-when-cross-origin` | `no-referrer` |
+| Referrer-Policy | `no-referrer` | `no-referrer` |
 | X-Content-Type-Options | `nosniff` | `nosniff` |
 | X-Frame-Options | `DENY` | `DENY` |
 | Permissions-Policy | `camera=(), microphone=(), geolocation=()` | Same value |
 | Cross-Origin-Opener-Policy | `same-origin` | Not configured |
 | Cache-Control / Pragma | API responses: `no-store` / `no-cache` | Not configured |
 
-The two Referrer-Policy settings conflict. The effective value or values depend on host header-combination behavior and must be checked on the deployed response; do not assume one source overrides the other. The automated header tests cover FastAPI middleware, not Vercel's final response. See the [security and access-control review](security-access-control-review.md) for the verification limitation.
+The FastAPI middleware and Vercel configuration now both declare `no-referrer`. Check the deployed response for the effective header and any duplicate values. The automated header tests cover FastAPI middleware, not Vercel's final response. See the [security and access-control review](security-access-control-review.md) for the verification limitation.
 
 Example header checks:
 

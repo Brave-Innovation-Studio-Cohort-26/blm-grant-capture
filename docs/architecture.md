@@ -28,7 +28,7 @@ flowchart LR
 
 ## Data flow
 
-1. A scheduled cron request or direct worker invocation claims one eligible Gmail message.
+1. A scheduled cron request or direct worker invocation claims and processes a bounded batch (default up to 5 messages) within a configurable time budget.
 2. The original message and attachments are stored.
 3. Attachment text is extracted and combined with email text.
 4. The configured LLM extracts and normalizes grant fields.
@@ -46,4 +46,4 @@ flowchart LR
 
 ## Reliability notes
 
-The retry policy starts at 60 seconds and doubles, with a one-hour cap. The current five-attempt limit means a failed run retries after 60, 120, 240, and 480 seconds; it moves to `dead_letter` after the fifth failed attempt. Each worker invocation processes no more than one message. With the current daily schedule, the system cannot keep up if the labelled-message backlog grows by more than one eligible message per day. Schedule activation and actual deployment capacity must be verified in the hosting environment.
+The retry policy starts at 60 seconds and doubles, with a one-hour cap. The current five-attempt limit means a failed run retries after 60, 120, 240, and 480 seconds; it moves to `dead_letter` after the fifth failed attempt. Each worker invocation processes up to `GMAIL_BATCH_SIZE` messages (default 5) and stops starting new messages after `GMAIL_BATCH_TIME_BUDGET_SECONDS` (default 240 seconds). The current repository schedule remains daily at 07:00 UTC, so the default configured ceiling is 5 messages/day until the hosting schedule is increased. One in-flight message is not preempted when the time budget expires; provider request timeouts and the host's hard execution limit still apply. Schedule activation and actual deployment capacity must be verified in the hosting environment. Schedule activation and actual deployment capacity must be verified in the hosting environment.

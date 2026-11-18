@@ -44,6 +44,8 @@ Open `http://127.0.0.1:8000/`.
 | `GMAIL_REFRESH_TOKEN` | Gmail ingestion | Gmail refresh token |
 | `GMAIL_LABEL` | Optional | Gmail label; default `opportunities` |
 | `GMAIL_SCAN_MAX_PAGES` | Optional | Maximum scan pages; default 10 |
+| `GMAIL_BATCH_SIZE` | Optional | Maximum messages per worker invocation; default 5, maximum 20 |
+| `GMAIL_BATCH_TIME_BUDGET_SECONDS` | Optional | Stop starting additional messages after this many seconds; default 240, maximum 270 |
 | `LLM_PROVIDER` | Optional | `gemini` or `ollama`; default `gemini` |
 | `GEMINI_API_KEY` | Gemini extraction | Gemini API key |
 | `GEMINI_MODEL` | Optional | Default `gemini-2.5-flash` |
@@ -58,8 +60,31 @@ Open `http://127.0.0.1:8000/`.
 | `SUPABASE_S3_REGION` | Optional | Default `us-east-1` |
 | `LOG_LEVEL` | Optional | Python log level; default `INFO` |
 
-Never commit real credentials. `.env` is excluded from source control.
+Never commit real credentials. `.env` is excluded from source control. Keep separate local, staging, and production credentials; never point local test commands at shared or production databases.
 
 ## Database setup
 
 Apply `dashboard/supabase/schema.sql`, then the numbered migrations in `dashboard/supabase/migrations/` in order.
+
+
+## Run the worker locally
+
+From the `dashboard` directory, after configuring Gmail, LLM, storage, and worker database settings:
+
+```powershell
+py app/run_worker.py
+```
+
+The worker processes a bounded batch (default up to 5 messages) and stops starting new messages at the configured time budget. For ordinary development, use fixtures and tests rather than a live Gmail mailbox. A live run writes raw email and attachments to the configured private Supabase Storage bucket and persists opportunities to the worker database.
+
+## Local dashboard and API
+
+The static dashboard is served by FastAPI at `http://127.0.0.1:8000/`. Interactive API documentation is available at `http://127.0.0.1:8000/docs`. The API uses the read-only database URL; mutation routes and the worker use the separate worker database URL.
+
+## Pull request workflow
+
+- Use `ez-v2-review` as the implementation/source-of-truth branch.
+- Use `dev-review` as the staging branch.
+- Create a focused feature branch from the current source-of-truth commit and open a PR targeting `ez-v2-review`.
+- Do not push feature work directly to either shared branch.
+- Merge only after required CI checks and review pass; deploy to staging separately and verify the deployed commit SHA before production consideration.

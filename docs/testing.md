@@ -48,3 +48,16 @@ Do not use shared or production data for `TEST_DATABASE_URL`.
 ## CI
 
 GitHub Actions uses PostgreSQL 16, Python 3.12, and Node.js 20 to validate migrations, run backend tests, compile Python, and run the frontend pipeline test.
+
+
+## Windows PowerShell PostgreSQL test setup
+
+From the repository root, set the disposable database URL for the current PowerShell session:
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/grants_test"
+py dashboard/tests/validate_postgres_migrations.py
+py -m unittest discover -s dashboard/tests -p "test_*.py" -v
+```
+
+Do not point this variable at a shared or production Supabase database. The migration validator creates and removes synthetic records and is intended for a disposable test database.

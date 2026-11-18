@@ -32,6 +32,7 @@ def main() -> None:
             (legacy_message_id, retry_message_id),
         )
         apply_sql(connection, "supabase/migrations/20261113_ingestion_retry_policy.sql")
+        apply_sql(connection, "supabase/migrations/20261117_audit_history.sql")
         rows = connection.execute(
             """
             SELECT gmail_message_id, status, next_retry_at
@@ -77,6 +78,24 @@ def main() -> None:
         ).fetchone()[0]
         if policy_count != 1:
             raise RuntimeError("The grants_app RLS policy is missing from grants.user_roles.")
+
+        audit_privileges = connection.execute(
+            "SELECT has_table_privilege('grants_app', 'grants.audit_events', 'SELECT'), "
+            "has_table_privilege('grants_app', 'grants.audit_events', 'INSERT'), "
+            "has_table_privilege('grants_app', 'grants.audit_events', 'UPDATE'), "
+            "has_table_privilege('grants_app', 'grants.audit_events', 'DELETE'), "
+            "has_table_privilege('grants_api', 'grants.audit_events', 'SELECT'), "
+            "has_table_privilege('grants_api', 'grants.audit_events', 'INSERT')"
+        ).fetchone()
+        if audit_privileges != (True, True, False, False, True, False):
+            raise RuntimeError(f"Unexpected audit_events database grants: {audit_privileges!r}")
+        trigger_count = connection.execute(
+            "SELECT count(*) FROM pg_trigger "
+            "WHERE tgrelid = 'grants.audit_events'::regclass "
+            "AND tgname = 'audit_events_no_update' AND NOT tgisinternal"
+        ).fetchone()[0]
+        if trigger_count != 1:
+            raise RuntimeError("The append-only audit trigger is missing.")
 
         connection.execute(
             "DELETE FROM grants.ingestion_runs WHERE gmail_message_id IN (%s, %s)",

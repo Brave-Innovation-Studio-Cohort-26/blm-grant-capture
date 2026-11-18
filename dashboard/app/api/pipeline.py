@@ -23,6 +23,7 @@ from app.db.database import get_db, get_worker_session_factory
 from app.db.models import Opportunity, PipelineTask, StageEvent, UserRole
 from app.opportunities import repository
 from app.pipeline import csv_export, legacy_import, rules
+from app.pipeline.audit import record_audit
 
 router = APIRouter(prefix="/pipeline", tags=["pipeline"])
 _STATUS = {"forbidden": 403, "gate_not_met": 422, "invalid": 422}
@@ -135,11 +136,13 @@ def _locked(db: Session, opportunity_id: int, version: int) -> Opportunity:
 def _snapshot(opp: Opportunity) -> dict:
     return {
         k: getattr(opp, k)
-        for k in ("stage", "outcome", "timeline", "decision_process", "award_amount", "deadline")
+        for k in ("title", "funder", "program", "cycle", "stage", "outcome", "timeline",
+                  "decision_process", "award_amount", "deadline", "notes", "status")
     }
 
 
 def _apply(db: Session, opp: Opportunity, updates: dict, user: dict, from_stage: int | None) -> None:
+    before = _snapshot(opp)
     for key, value in updates.items():
         setattr(opp, key, value)
     opp.status = rules.status_for(opp.stage, opp.outcome) if (
@@ -158,6 +161,10 @@ def _apply(db: Session, opp: Opportunity, updates: dict, user: dict, from_stage:
                 outcome=opp.outcome,
             )
         )
+    after = _snapshot(opp)
+    if before != after:
+        record_audit(db, entity_type="opportunity", entity_id=opp.opportunity_id,
+                     action="update", actor=user, before=before, after=after)
 
 
 @router.get("/me")
@@ -303,6 +310,8 @@ def create_opportunity(body: NewOpportunityRequest, user: AuthenticatedUser) -> 
                 outcome="pending",
             )
         )
+        record_audit(db, entity_type="opportunity", entity_id=opp.opportunity_id, action="create", actor=user,
+                     before=None, after=_snapshot(opp))
         db.commit()
         return {"opportunity_id": opp.opportunity_id, "version": opp.version}
 
@@ -511,6 +520,27 @@ def opportunity_events(opportunity_id: int, _: AuthenticatedUser, db: Session = 
     ).all()
     return {"items": [{"from_stage": e.from_stage, "to_stage": e.to_stage, "outcome": e.outcome,
                        "actor_email": e.actor_email, "at": e.at} for e in rows]}
+
+
+@router.get("/audit-events")
+def list_audit_events(
+    _: AuthenticatedUser,
+    entity_type: Literal["opportunity", "application", "receipt"] | None = None,
+    entity_id: str | None = Query(default=None, max_length=80),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+) -> dict:
+    from app.db.models import AuditEvent
+    statement = select(AuditEvent)
+    if entity_type is not None:
+        statement = statement.where(AuditEvent.entity_type == entity_type)
+    if entity_id is not None:
+        statement = statement.where(AuditEvent.entity_id == entity_id)
+    rows = db.scalars(statement.order_by(AuditEvent.id.desc()).limit(limit)).all()
+    return {"items": [{"id": row.id, "entity_type": row.entity_type, "entity_id": row.entity_id,
+                       "action": row.action, "actor_id": str(row.actor_id), "actor_email": row.actor_email,
+                       "before": row.before_state, "after": row.after_state, "at": row.at}
+                      for row in rows]}
 
 
 @router.get("/export.csv")

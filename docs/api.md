@@ -1,0 +1,259 @@
+# API guide
+
+> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; no release version is declared) | Audience: API integrators and backend developers | Owner: API maintainer (individual/contact to be designated).
+
+FastAPI exposes interactive documentation at `/docs` and OpenAPI JSON at `/openapi.json` when the service is running.
+
+## Authentication and access
+
+- `POST /api/auth/login` takes an email/password and sets HTTP-only session cookies. The JSON response contains the user ID and email, not session tokens.
+- `GET /api/auth/me` returns the authenticated user ID and email.
+- `POST /api/auth/logout` clears the session cookies and returns `204 No Content`.
+- `GET /api/health` checks database connectivity.
+- `GET /api/cron/ingest` is not a user endpoint; it requires `Authorization: Bearer <CRON_SECRET>`.
+- Other business endpoints require an authenticated session. Mutations also enforce the user's `viewer`, `contributor`, `grant_writer`, or `admin` role.
+
+Example login:
+
+```http
+POST /api/auth/login
+Content-Type: application/json
+
+{
+  "email": "staff@example.org",
+  "password": "<sent securely; do not put real credentials in docs or logs>"
+}
+```
+
+Successful response body:
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "email": "staff@example.org"
+}
+```
+
+The server also sets session cookies. Use a secure browser session; do not copy cookies into tickets or examples.
+
+## Opportunities
+
+`GET /api/opportunities` accepts `search`, `status`, `stage`, `limit`, and `offset`. Supported statuses are `needs_review`, `pending`, `approved`, `rejected`, `in_progress`, `completed`, and `expired`.
+
+Example:
+
+```http
+GET /api/opportunities?search=children&status=needs_review&limit=1
+```
+
+Example response:
+
+```json
+{
+  "items": [
+    {
+      "opportunity_id": 42,
+      "title": "Community Health Grant",
+      "funder": "Example Foundation",
+      "deadline": "2027-03-15",
+      "award_amount": "25000.00",
+      "status": "needs_review",
+      "created_at": "2026-11-17T15:00:00Z",
+      "stage": 0,
+      "outcome": "pending",
+      "reviewed": false,
+      "qualified": false,
+      "program": "Brave Friends",
+      "cycle": "2027",
+      "timeline": null,
+      "decision_process": null,
+      "notes": null,
+      "source": "email",
+      "version": 1
+    }
+  ],
+  "total": 1,
+  "limit": 1,
+  "offset": 0
+}
+```
+
+`GET /api/opportunities/{id}` returns the opportunity with `requirements` and `documents` arrays. Document responses contain metadata, including filenames; the API guide does not imply the dashboard can download the source files.
+
+Pagination is offset-based. To fetch the second page of 25 records, request `GET /api/opportunities?limit=25&offset=25`. Use the response's `total`, `limit`, and `offset` values to determine whether another page exists. `/api/pipeline/grants` uses the same limit/offset pattern.
+
+## Pipeline
+
+- `GET /api/pipeline/me` returns the signed-in user's role and permission flags.
+- `GET /api/pipeline/summary` accepts optional `program` and four-digit `cycle`.
+- `GET /api/pipeline/grants` accepts stage, program, cycle, search, limit, and offset filters.
+- `POST /api/pipeline/opportunities/{id}/transition` applies one forward stage transition.
+- `POST /api/pipeline/opportunities/{id}/award` records the award-stage outcome.
+
+Example fit confirmation from New Suspects to Prospects:
+
+```http
+POST /api/pipeline/opportunities/42/transition
+Content-Type: application/json
+
+{
+  "to_stage": 1,
+  "version": 1,
+  "confirm_fit": true
+}
+```
+
+Successful response:
+
+```json
+{
+  "stage": 1,
+  "version": 2,
+  "status": "pending"
+}
+```
+
+Qualification from Prospects requires `timeline`, `award_amount`, `deadline`, `decision_process`, and `"confirmed": true`. Grant writers can confirm fit and qualify; later stage transitions require contributor or higher. Stale versions return `409`; missing requirements or invalid transitions return `422`; insufficient role returns `403`.
+
+## Applications and receipts
+
+`GET /api/applications` accepts `opportunity_id`, `cycle`, `start_date`, `end_date`, `limit`, and `offset`. The response contains `items`, `total`, `limit`, and `offset`.
+
+Create a cycle-specific application:
+
+```http
+POST /api/applications/opportunities/42
+Content-Type: application/json
+
+{
+  "application_cycle": 2027,
+  "requested_amount": 25000
+}
+```
+
+Example response (`201 Created`):
+
+```json
+{
+  "id": 18,
+  "opportunity_id": 42,
+  "application_cycle": 2027
+}
+```
+
+Update preparation status with `PATCH /api/applications/{id}`:
+
+```json
+{
+  "draft_status": "submitted",
+  "requested_amount": 25000
+}
+```
+
+`submitted` should only be recorded after the application was actually sent. The API records a date; it does not transmit the application or verify funder receipt.
+
+Record a grant-writer decision with `POST /api/applications/{id}/decision`:
+
+```json
+{
+  "outcome": "approved",
+  "awarded_amount": 20000,
+  "decision_at": "2027-05-01"
+}
+```
+
+Record a payment with `POST /api/applications/{id}/receipts`:
+
+```json
+{
+  "amount": 5000,
+  "received_on": "2027-06-01",
+  "note": "First installment"
+}
+```
+
+Application creation and updates require contributor or higher. Decisions and receipts require grant writer or admin. A decision requires submission; approval requires an award amount; receipt totals cannot exceed the award.
+
+## Mutation permission reference
+
+All entries below require an authenticated user session unless stated otherwise. The API remains the enforcement boundary; hidden or disabled UI controls do not replace these checks.
+
+| Mutation endpoint | Minimum role / credential | Notes |
+| --- | --- | --- |
+| `POST /api/auth/login` | No prior session | Organization Supabase credentials |
+| `POST /api/auth/logout` | Authenticated user | Clears session |
+| `POST /api/pipeline/opportunities` | Contributor | Adds a New Suspects opportunity |
+| `POST /api/pipeline/opportunities/{id}/transition` | Grant writer for fit/qualification; contributor for later transitions | Stage rules and required fields also apply |
+| `POST /api/pipeline/opportunities/{id}/award` | Grant writer | Records Won/Lost at Award Notification |
+| `POST /api/pipeline/opportunities/{id}/details` | Contributor | Server accepts supported detail edits; current UI exposes a smaller subset |
+| `POST /api/pipeline/tasks` | Contributor | Task requires title and due date |
+| `POST /api/pipeline/tasks/{id}/update` | Contributor | Update task fields |
+| `POST /api/pipeline/tasks/{id}/delete` | Contributor | Returns `204 No Content` |
+| `POST /api/applications/opportunities/{id}` | Contributor | Creates a cycle-specific application |
+| `PATCH /api/applications/{id}` | Contributor | Updates preparation status/requested amount |
+| `POST /api/applications/{id}/decision` | Grant writer | Requires submitted application |
+| `POST /api/applications/{id}/receipts` | Grant writer | Requires approved award and valid receipt amount/date |
+| `POST /api/pipeline/roles` | Admin | `role: null` removes explicit role assignment (default becomes Viewer); an admin cannot remove their own admin role |
+| `POST /api/pipeline/imports/legacy-backup` | Admin | One-time legacy backup import |
+| `POST /api/ingestion-runs/{message_id}/retry` | Admin | Only failed/dead-letter runs |
+| `GET /api/cron/ingest` | Bearer `CRON_SECRET` | Service credential, not an end-user role; processes at most one message |
+
+`GET /api/pipeline/roles` is also admin-only. `GET /api/ingestion-runs` and other business reads require authentication but are available to all application roles.
+
+## Reporting, ingestion, and common errors
+
+- `GET /api/reports/portfolio` accepts optional `cycle`, `start_date`, and `end_date`. The date range filters using submitted date, or created date if not submitted.
+- `GET /api/reports/portfolio.csv` applies the same filters and returns a CSV attachment.
+- `GET /api/ingestion-runs?limit=20` lists recent runs for an authenticated user.
+- `POST /api/ingestion-runs/{message_id}/retry` requires admin role and only accepts `failed` or `dead_letter` runs.
+- `GET /api/pipeline/roles` and `POST /api/pipeline/roles` provide admin-only role administration.
+- `GET /api/cron/ingest` requires a bearer cron secret and processes at most one message.
+
+Common responses:
+
+| HTTP status | Meaning |
+| --- | --- |
+| 401 | Sign-in required or session invalid |
+| 403 | Authenticated role is not permitted |
+| 404 | Opportunity, application, or ingestion run not found |
+| 409 | Duplicate cycle, stale grant version, or invalid current state |
+| 422 | Missing/invalid input or a lifecycle gate not met |
+| 503 | Required service configuration unavailable |
+
+Representative error bodies:
+
+**403 — role is insufficient**
+
+```json
+{
+  "detail": {
+    "code": "forbidden",
+    "message": "Only a grant writer can confirm that an opportunity fits. Your role is viewer.",
+    "fields": []
+  }
+}
+```
+
+**409 — stale grant version**
+
+```json
+{
+  "detail": "This grant was changed by someone else. Reload and try again."
+}
+```
+
+**422 — qualification gate not met**
+
+```json
+{
+  "detail": {
+    "code": "gate_not_met",
+    "message": "Provide the timeline or cycle, amount, application due date, and decision process, and confirm they were verified.",
+    "fields": ["deadline", "confirmed"]
+  }
+}
+```
+
+The `fields` array varies with the submitted data. Request-schema validation errors can use FastAPI's standard validation-error format instead of this lifecycle-gate shape.
+
+Use the running service's OpenAPI document as the definitive schema reference; examples above are illustrative, not live records.

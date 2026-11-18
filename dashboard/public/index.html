@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview · Brave Like Me grant workspace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Lora:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="pipeline.css">
+<script src="api-config.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-heart-handshake" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path><path d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66"></path><path d="m18 15-2-2"></path><path d="m15 18-2-2"></path></symbol>
+<symbol id="i-layout-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></symbol>
+<symbol id="i-scan-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><circle cx="12" cy="12" r="3"></circle><path d="m16 16-1.9-1.9"></path></symbol>
+<symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"></path><path d="m21.854 2.147-10.94 10.939"></path></symbol>
+<symbol id="i-chart-no-axes-combined" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16v5"></path><path d="M16 14v7"></path><path d="M20 10v11"></path><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"></path><path d="M4 18v3"></path><path d="M8 14v7"></path></symbol>
+<symbol id="i-building-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"></path><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"></path><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"></path><path d="M10 6h4"></path><path d="M10 10h4"></path><path d="M10 14h4"></path><path d="M10 18h4"></path></symbol>
+<symbol id="i-sliders-horizontal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"></line><line x1="10" x2="3" y1="4" y2="4"></line><line x1="21" x2="12" y1="12" y2="12"></line><line x1="8" x2="3" y1="12" y2="12"></line><line x1="21" x2="16" y1="20" y2="20"></line><line x1="12" x2="3" y1="20" y2="20"></line><line x1="14" x2="14" y1="2" y2="6"></line><line x1="8" x2="8" y1="10" y2="14"></line><line x1="16" x2="16" y1="18" y2="22"></line></symbol>
+<symbol id="i-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5V19A9 3 0 0 0 21 19V5"></path><path d="M3 12A9 3 0 0 0 21 12"></path></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></symbol>
+<symbol id="i-calendar-days" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path><path d="M8 14h.01"></path><path d="M12 14h.01"></path><path d="M16 14h.01"></path><path d="M8 18h.01"></path><path d="M12 18h.01"></path><path d="M16 18h.01"></path></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></symbol>
+<symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></symbol>
+<symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></symbol>
+<symbol id="i-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></symbol>
+<symbol id="i-arrow-down-wide-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 16 4 4 4-4"></path><path d="M7 20V4"></path><path d="M11 4h10"></path><path d="M11 8h7"></path><path d="M11 12h4"></path></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></symbol>
+<symbol id="i-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path><path d="M4 17v2"></path><path d="M5 18H3"></path></symbol>
+
+</defs></svg>
+
+<div class="app">
+  <nav class="sidebar" aria-label="Primary">
+    <div class="brand">
+      <div class="brand-mark"><svg class="icon" width="23" height="23" aria-hidden="true"><use href="#i-heart-handshake"/></svg></div>
+      <div>
+        <p class="brand-name">Brave Like Me</p>
+        <p class="brand-sub">GRANT WORKSPACE</p>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <p class="nav-label">WORKSPACE</p>
+      <ul class="nav-list">
+        <li><a class="nav-item" href="#overview" aria-current="page"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-layout-dashboard"/></svg><span class="label">Overview</span></a></li>
+        <li><a class="nav-item" href="#pipeline"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-send"/></svg><span class="label">Grant pipeline</span></a></li>
+        <li><a class="nav-item" href="#opportunities-section"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-scan-search"/></svg><span class="label">Opportunities</span><span class="count">0</span></a></li>
+        <li><a class="nav-item" href="#applications-section"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-calendar-days"/></svg><span class="label">Applications</span></a></li>
+        <li><a class="nav-item" href="#reports-section"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-chart-no-axes-combined"/></svg><span class="label">Reporting</span></a></li>
+      </ul>
+    </div>
+
+    <div class="nav-group">
+      <p class="nav-label" style="margin-bottom:16px">ORGANIZATION</p>
+      <ul class="ref-list">
+        <li><a class="ref-link" href="#organization-profile"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-building-2"/></svg>Organization profile</a></li>
+        <li><a class="ref-link" href="#matching-criteria"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg>Matching criteria</a></li>
+        <li><a class="ref-link" href="#data-sources"><svg class="icon" width="17" height="17" aria-hidden="true"><use href="#i-database"/></svg>Data sources</a></li>
+      </ul>
+    </div>
+
+    <div class="mission">
+      <div class="mission-rule"></div>
+      <p class="ts-quote mission-quote">Big dreams.<br>Brave possibilities.</p>
+      <p class="mission-note">GRANT WORKSPACE</p>
+    </div>
+  </nav>
+
+  <main class="workspace" id="main-content" tabindex="-1">
+    <!-- Overview -->
+    <section class="stack-lg" id="overview" aria-labelledby="page-title">
+      <div class="utility-bar">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><span>Workspace</span><span aria-hidden="true">/</span><span aria-current="page">Overview</span></nav>
+        <div class="tools">
+          <span class="live-badge">LIVE DATA</span>
+          <span class="snapshot">Supabase · live</span>
+          <button class="btn btn-outline api-signout" id="api-signout" type="button" hidden>Sign out</button>
+          <button class="icon-btn" type="button" aria-label="Notifications"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-bell"/></svg></button>
+          <span class="avatar" aria-label="Workspace: BLM">BLM</span>
+        </div>
+      </div>
+
+      <div class="page-heading">
+        <div>
+          <h1 id="page-title" class="ts-display">Grant opportunities, in focus.</h1>
+          <p class="ts-body sub">Review live opportunities, source documents, and grant progress.</p>
+        </div>
+      </div>
+
+      <p class="disclosure"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-info"/></svg><span>Grant opportunities and ingestion status are loaded from the connected Supabase project. Confirm extracted details against source documents.</span></p>
+    </section>
+
+    <!-- Grant pipeline: the hourglass leads the main page -->
+    <section id="pipeline" hidden aria-labelledby="pipeline-title" style="margin-bottom:var(--gap-section)"></section>
+
+    <section class="card card-pad ingestion-panel" id="ingestion-status" aria-labelledby="ingestion-title">
+      <div class="card-head">
+        <p class="ts-overline">PIPELINE OPERATIONS</p>
+        <h2 class="ts-title-lg" id="ingestion-title">Ingestion activity</h2>
+        <p class="ts-small">Recent scheduled worker runs and message outcomes.</p>
+      </div>
+      <div class="table-scroll">
+        <table class="ingestion-table">
+          <thead><tr><th scope="col">Status</th><th scope="col">Started</th><th scope="col">Attempts</th><th scope="col">Opportunities</th><th scope="col">Last error</th></tr></thead>
+          <tbody id="ingestion-runs-rows"></tbody>
+        </table>
+      </div>
+      <output class="api-list-state" id="ingestion-runs-state" aria-live="polite"></output>
+    </section>
+
+    <section class="stack-lg" id="organization-profile" aria-labelledby="profile-title">
+      <div class="section-heading"><div class="titles"><p class="ts-overline">STANDARDIZED GRANT INFORMATION</p><h2 class="ts-section" id="profile-title">Brave Like Me Foundation</h2></div><div class="profile-actions"><p class="scope">EIN <span class="mono">92-1218185</span></p><button class="btn btn-outline" id="copy-standard-profile" type="button">Copy application profile</button></div></div>
+      <article class="card card-pad profile-mission"><div class="card-head"><h3 class="ts-title">Mission statement</h3></div><p id="mission-statement">At Brave Like Me, we don’t believe in impossibilities. We believe in brave-possibilities. We possess big dreams, bold ideas and an unwavering drive to make them a reality for children with Complex Medical Conditions and their families. We might not always get it on the first try, but we’ll never stop figuring out how to make it happen. We bring our mission to life through our three main pillars of experiences: Brave Friends, Brave Pets and Brayden's Books.</p></article>
+      <div class="program-list" aria-label="Programs">
+        <article class="profile-program"><p class="ts-overline">BRAVE FRIENDS</p><h3>Adventures with a friend or sibling</h3><p>Shared experiences for children facing chronic illness, complex medical conditions, or life-threatening diagnoses. Activities build connection, confidence, resilience, and courage for children of all abilities.</p></article>
+        <article class="profile-program"><p class="ts-overline">BRAVE PETS</p><h3>Reunions and therapy with family pets</h3><p>Brings children in hospitals together with their own beloved pets, and supports animal companionship and therapy to ease stress, anxiety, and disconnection.</p></article>
+        <article class="profile-program"><p class="ts-overline">BRAYDEN'S BOOKS</p><h3>A book children can keep</h3><p>Provides inspiring books to children and caregivers at Ronald McDonald Houses and children's hospitals, sharing stories of bravery, hope, friendship, and compassion.</p></article>
+      </div>
+      <article class="card card-pad criteria-panel" id="matching-criteria">
+        <div class="card-head"><h3 class="ts-title">Grant fit review reference</h3><p class="ts-small">Use the organization’s focus areas, service locations, award range, deadlines, and eligibility requirements when reviewing opportunities. The live opportunity list does not currently calculate or rank a fit score.</p></div>
+        <div class="disqualifier-list"><span>Review carefully</span><b>Missed deadline</b><b>Adults-only eligibility</b><b>Pet adoption restrictions</b><b>Service-area limits</b><b>Grant budget requirements</b></div>
+      </article>
+      <p class="method" id="data-sources">Grant opportunities and ingestion runs are read from Supabase through authenticated API routes. Review extracted information against the source email and documents.</p>
+    </section>
+
+    <!-- New opportunities -->
+    <section class="card" id="opportunities-section" aria-labelledby="opps-title">
+      <div class="opps-head">
+        <div>
+          <h2 id="opps-title" class="ts-title-lg"><span>Grant opportunities</span><span class="count">0</span></h2>
+          <p class="sub" id="opportunities-subtitle">Live records · Search and filter opportunities, then open a record for details.</p>
+        </div>
+        <div class="opps-controls">
+          <label class="search-control"><span class="sr-only">Search opportunities</span><input id="opportunity-search" type="search" placeholder="Search grants" autocomplete="off"></label>
+          <label class="api-filter">Pipeline stage
+            <select id="api-stage-filter">
+              <option value="">All stages</option>
+              <option value="0">New Suspects</option>
+              <option value="1">Prospects</option>
+              <option value="2">Qualified</option>
+              <option value="3">LOI and/or Application</option>
+              <option value="4">Final Presentation</option>
+              <option value="5">Award Notification</option>
+              <option value="6">Grant Setup</option>
+              <option value="7">Grant Activation</option>
+              <option value="8">Stewardship &amp; Reporting</option>
+            </select>
+          </label>
+          <label class="api-filter" id="api-status-filter-wrap">Status
+            <select id="api-status-filter">
+              <option value="">All statuses</option>
+              <option value="needs_review">Needs review</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+              <option value="in_progress">In progress</option>
+              <option value="completed">Completed</option>
+              <option value="expired">Expired</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="table is-api" aria-label="Live grant opportunities">
+          <thead>
+            <tr class="row row--head" id="opps-head-row">
+              <th scope="col">Grant / funder</th><th scope="col">Apply by</th><th scope="col">Award</th><th scope="col">Review status</th><th scope="col">Details</th>
+            </tr>
+          </thead>
+          <tbody id="opps-rows"></tbody>
+        </table>
+        <output class="api-list-state" id="api-list-state" aria-live="polite" hidden></output>
+        <div class="api-pagination" id="api-pagination" hidden>
+          <button class="btn btn-outline" id="api-prev" type="button">Previous</button>
+          <span id="api-page-label"></span>
+          <button class="btn btn-outline" id="api-next" type="button">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card card-pad lifecycle-section" id="applications-section" aria-labelledby="applications-title">
+      <div class="card-head">
+        <p class="ts-overline">APPLICATION WORKSPACE</p>
+        <h2 class="ts-title-lg" id="applications-title">Grant applications</h2>
+        <p class="ts-small">Each year has its own draft status, decision, and payment history.</p>
+      </div>
+      <div class="table-scroll">
+        <table class="lifecycle-table">
+          <thead><tr><th scope="col">Grant</th><th scope="col">Cycle</th><th scope="col">Draft status</th><th scope="col">Outcome</th><th scope="col">Awarded</th><th scope="col">Received</th></tr></thead>
+          <tbody id="applications-rows"></tbody>
+        </table>
+      </div>
+      <output class="api-list-state" id="applications-state" aria-live="polite"></output>
+    </section>
+
+    <section class="card card-pad lifecycle-section" id="reports-section" aria-labelledby="reports-title">
+      <div class="section-heading">
+        <div class="titles"><p class="ts-overline">REVENUE STEERING</p><h2 class="ts-section" id="reports-title">Portfolio reporting</h2></div>
+        <button class="btn btn-primary" type="button" id="report-export">Export CSV</button>
+      </div>
+      <form class="report-filters" id="report-filters">
+        <label>Application year<input name="cycle" type="number" min="2000" max="2200" placeholder="All years"></label>
+        <label>Submitted or created from<input name="start_date" type="date"></label>
+        <label>Through<input name="end_date" type="date"></label>
+        <button class="btn btn-outline" type="submit">Run report</button>
+      </form>
+      <output class="api-list-state" id="report-state" aria-live="polite">Run a report to view portfolio totals.</output>
+      <div id="report-results" hidden></div>
+    </section>
+
+    <footer class="data-note"><p>Opportunity records and ingestion status are retrieved from the connected Supabase project. Verify extracted details against source documents.</p></footer>
+  </main>
+</div>
+<dialog id="opportunity-detail-dialog" class="form-dialog detail-dialog">
+  <div class="dialog-head"><div><p class="ts-overline">LIVE SUPABASE RECORD</p><h2 class="ts-title-lg" id="detail-title">Opportunity details</h2><p class="ts-small" id="detail-funder"></p></div><button class="icon-btn detail-close" type="button" aria-label="Close">×</button></div>
+  <dl class="detail-facts">
+    <div><dt>Status</dt><dd id="detail-status"></dd></div>
+    <div><dt>Deadline</dt><dd id="detail-deadline"></dd></div>
+    <div><dt>Award</dt><dd id="detail-award"></dd></div>
+  </dl>
+  <section><h3 class="ts-title">Requirements</h3><ul id="detail-requirements" class="detail-list"></ul></section>
+  <section><h3 class="ts-title">Documents</h3><ul id="detail-documents" class="detail-list"></ul></section>
+  <div class="dialog-actions"><button class="btn btn-outline detail-close" type="button">Close</button></div>
+</dialog>
+<output id="toast" class="toast" aria-live="polite"></output>
+<script src="live-app.js?v=pipeline-stage-filter"></script>
+<script src="grant-lifecycle.js"></script>
+<script src="pipeline.js?v=pipeline-stage-navigation"></script>
+</body>
+</html>

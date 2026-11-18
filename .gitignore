@@ -1,9 +1,15 @@
 .env
+.env.example
 .vscode/settings.json
 *.pem
 credentials.json
 token.json
 __pycache__/
 .venv/
-grant-pipeline/data/
-
+*.db
+*.sqlite
+*.sqlite3
+local.db
+node_modules/
+dashboard/test-results/
+dashboard/playwright-report/

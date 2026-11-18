@@ -1,0 +1,11 @@
+{
+  "name": "blm-grant-capture-dashboard",
+  "private": true,
+  "scripts": {
+    "test:ui": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.11.0",
+    "@playwright/test": "^1.58.2"
+  }
+}

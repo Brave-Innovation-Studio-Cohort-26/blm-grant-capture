@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 
 from sqlalchemy import and_, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
@@ -167,6 +168,76 @@ def _process_page(
         )
 
     return None, response.get("nextPageToken")
+
+
+
+def _process_batch_page(
+    service,
+    messages_api,
+    session_factory,
+    page_token: str | None,
+    label: str,
+    limit: int,
+    deadline: float,
+) -> tuple[list[dict[str, str | int]], str | None]:
+    """Process a bounded number of candidates from one Gmail page."""
+    response = (
+        messages_api.list(
+            userId="me",
+            q=f"label:{label}",
+            maxResults=100,
+            pageToken=page_token,
+        )
+        .execute(num_retries=3)
+    )
+    message_ids = [item["id"] for item in response.get("messages", [])]
+    completed = _completed_ids(session_factory, message_ids) if message_ids else set()
+    results: list[dict[str, str | int]] = []
+
+    for message_id in message_ids:
+        if len(results) >= limit or time.monotonic() >= deadline:
+            break
+        if message_id in completed or not _claim(session_factory, message_id):
+            continue
+        try:
+            results.append(_process_claimed_message(service, session_factory, message_id))
+        except Exception as error:
+            # A failed message is persisted as retryable/dead-letter by the
+            # per-message handler. Continue so one bad email cannot starve peers.
+            results.append({"status": "failed", "message_id": message_id,
+                            "error": type(error).__name__})
+    return results, response.get("nextPageToken")
+
+
+def run_batch() -> dict[str, str | int]:
+    """Process a bounded Gmail batch, respecting both count and time budgets."""
+    settings = get_settings()
+    session_factory = get_worker_session_factory()
+    service = gmail_client.get_service()
+    messages_api = service.users().messages()
+    deadline = time.monotonic() + settings.gmail_batch_time_budget_seconds
+    results: list[dict[str, str | int]] = []
+    page_token = None
+
+    for _ in range(settings.gmail_scan_max_pages):
+        if len(results) >= settings.gmail_batch_size or time.monotonic() >= deadline:
+            break
+        page_results, page_token = _process_batch_page(
+            service, messages_api, session_factory, page_token,
+            settings.gmail_label, settings.gmail_batch_size - len(results), deadline,
+        )
+        results.extend(page_results)
+        if not page_token:
+            break
+
+    processed = sum(result.get("status") == "processed" for result in results)
+    failed = sum(result.get("status") == "failed" for result in results)
+    status = "processed" if processed else ("failed" if failed else "idle")
+    log.info("scheduled ingestion batch finished: processed=%d failed=%d attempted=%d",
+             processed, failed, len(results))
+    return {"status": status, "processed": processed, "failed": failed,
+            "attempted": len(results), "message": "Batch limit or time budget reached." if results else
+            "No unprocessed labelled messages found in the scan window."}
 
 
 def run_one_message() -> dict[str, str | int]:

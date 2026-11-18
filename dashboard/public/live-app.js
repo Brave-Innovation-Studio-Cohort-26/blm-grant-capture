@@ -16,6 +16,7 @@
   var apiError = "";
   var wasAuthenticated = false;
   var ingestionRuns = [];
+  var ingestionSummary = null;
   var ingestionRunsError = "Sign in to view recent ingestion activity.";
   var requestNumber = 0;
   var searchTimer;
@@ -130,6 +131,16 @@
   function renderIngestionRuns() {
     var state = $("#ingestion-runs-state");
     var rows = $("#ingestion-runs-rows");
+    if (ingestionSummary) {
+      var counts = ingestionSummary.counts || {};
+      $("#ingestion-pending").textContent = String(counts.pending || 0);
+      $("#ingestion-processing").textContent = String(counts.processing || 0);
+      $("#ingestion-failed").textContent = String(counts.failed || 0);
+      $("#ingestion-dead-letter").textContent = String(counts.dead_letter || 0);
+      $("#ingestion-last-success").textContent = ingestionSummary.last_success_at
+        ? new Date(ingestionSummary.last_success_at).toLocaleString()
+        : "Not recorded";
+    }
     if (ingestionRunsError) {
       state.textContent = ingestionRunsError;
       rows.replaceChildren();
@@ -156,6 +167,7 @@
     apiError = message || "Sign in with your organization account to view live grant data.";
     apiTotal = 0;
     ingestionRuns = [];
+    ingestionSummary = null;
     ingestionRunsError = "Sign in to view ingestion history.";
     $("#api-signout").hidden = true;
     renderIngestionRuns();
@@ -234,6 +246,16 @@
       var payload = await response.json();
       if (!Array.isArray(payload.items)) throw new Error("The ingestion-run response was invalid.");
       ingestionRuns = payload.items;
+      try {
+        var summaryResponse = await fetch(apiBase + "/ingestion-runs/summary", {
+          credentials: "include",
+          headers: { Accept: "application/json" }
+        });
+        if (summaryResponse.ok) ingestionSummary = await summaryResponse.json();
+        else ingestionSummary = null;
+      } catch (_) {
+        ingestionSummary = null;
+      }
     } catch (error) {
       ingestionRunsError = error instanceof TypeError
         ? "Could not reach the ingestion status API."

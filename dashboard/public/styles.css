@@ -490,3 +490,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .profile-actions { width: 100%; justify-content: space-between; }
 }
 @media (prefers-reduced-motion: reduce) { .nav-item, .btn, .toast { transition-duration: 0s; } }
+
+
+/* Ingestion operations summary */
+.ingestion-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.ingestion-metrics > div { min-width: 0; padding: 12px; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface-quiet); display: flex; flex-direction: column; gap: 7px; }
+.ingestion-metrics span { color: var(--color-muted); font-size: 10px; }
+.ingestion-metrics strong { font: 500 20px/1.2 var(--font-mono); color: var(--color-ink); overflow-wrap: anywhere; }
+.ingestion-metrics .ingestion-last-success { grid-column: 1 / -1; }
+.ingestion-metrics .ingestion-last-success strong { font: 500 12px/1.4 var(--font-sans); }
+@media (max-width: 720px) { .ingestion-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

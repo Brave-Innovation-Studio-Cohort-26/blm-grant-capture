@@ -4,7 +4,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.auth import AuthenticatedUser
@@ -34,6 +34,30 @@ def list_ingestion_runs(
         .limit(limit)
     )
     return IngestionRunListResponse(items=list(runs))
+
+
+@router.get("/summary")
+def ingestion_summary(
+    _: AuthenticatedUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Return aggregate operational counts without exposing message identifiers."""
+    rows = db.execute(
+        select(IngestionRun.status, func.count())
+        .group_by(IngestionRun.status)
+    ).all()
+    counts = {status: int(count) for status, count in rows}
+    latest_success = db.scalar(
+        select(func.max(IngestionRun.processed_at)).where(IngestionRun.status == "processed")
+    )
+    return {
+        "counts": {
+            status: counts.get(status, 0)
+            for status in ("pending", "processing", "failed", "dead_letter", "processed")
+        },
+        "total": sum(counts.values()),
+        "last_success_at": latest_success,
+    }
 
 
 @router.post("/{message_id}/retry")

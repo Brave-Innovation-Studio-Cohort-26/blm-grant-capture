@@ -26,7 +26,7 @@ class SecurityHeadersTests(unittest.IsolatedAsyncioTestCase):
         headers = await self._response_headers("/")
         self.assertEqual(headers[b"x-content-type-options"], b"nosniff")
         self.assertEqual(headers[b"x-frame-options"], b"DENY")
-        self.assertEqual(headers[b"referrer-policy"], b"strict-origin-when-cross-origin")
+        self.assertEqual(headers[b"referrer-policy"], b"no-referrer")
         self.assertEqual(headers[b"cross-origin-opener-policy"], b"same-origin")
         self.assertNotIn(b"cache-control", headers)
 

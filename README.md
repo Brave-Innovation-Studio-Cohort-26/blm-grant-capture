@@ -144,7 +144,7 @@ The schema lives under `dashboard/supabase` and the ORM models live under `dashb
 
 ## Tech stack
 
-- Python 3.12 (CI-tested)
+- Python 3.12 (default development version); CI targets 3.12–3.14, with 3.13 and 3.14 compatibility provisional until their matrix jobs pass
 - FastAPI
 - SQLAlchemy + PostgreSQL / Supabase
 - Google APIs for Gmail integration
@@ -183,6 +183,8 @@ The schema lives under `dashboard/supabase` and the ORM models live under `dashb
 ## Documentation
 
 - [Documentation index](docs/README.md)
+- [Foundation demo walkthrough](docs/foundation-demo-guide.md)
+- [Demo acceptance and recovery checklist](docs/demo-acceptance.md)
 - [First 10 minutes](docs/quick-start.md)
 - [User guide](docs/user-guide.md)
 - [Workflows](docs/workflows/review-and-qualify.md)
@@ -266,20 +268,16 @@ python app/run_worker.py
 
 This is designed to support a cron or periodic scheduler for routine ingestion.
 
-## Deploying to Vercel
+## Current deployment configuration
 
-The repository includes a `dashboard/vercel.json` configuration for serverless deployment. The app is set up to run the FastAPI entry point and includes a cron schedule for automated ingestion.
+The repository currently includes `dashboard/vercel.json` for Vercel serverless deployment and a daily ingestion schedule. This describes the checked-in configuration only; it does not establish that a Vercel deployment is active or that Vercel is the team's selected long-term host. The team has discussed evaluating alternatives, including Coolify, but the hosting decision remains open. Keep Supabase Cloud as the managed database/auth/storage service unless the project owner approves a change.
 
-Typical deployment pattern:
-
-1. Deploy the `dashboard` app as a Vercel project
-2. Ensure environment variables are configured in the Vercel project settings
-3. Use the scheduled cron route to trigger periodic ingestion
+Before using any host, follow [the deployment runbook](docs/deployment.md), verify its runtime and scheduler limits, configure environment secrets, and complete the staging acceptance checks. Do not treat a repository config file as proof of a deployed or functioning service.
 
 ## Database and pipeline notes
 
 - The schema definitions live under `dashboard/supabase/`
-- Apply `schema.sql` first, then the numbered SQL migrations in order. Recent migrations include `20261113_ingestion_retry_policy.sql` for retry scheduling and dead-letter state; subsequent migrations may add audit and application-integrity controls.
+- Apply `schema.sql` first, then the numbered SQL migrations in order. The numbered migrations add lifecycle/reporting, ingestion retry, audit-history, and application/receipt integrity controls. Apply every migration in filename order and verify against the migration runbook before using a database.
 - Application models and ORM configuration are located under `dashboard/app/db/`
 - The orchestration layer handles message ingestion from Gmail and pipeline processing of extracted grants
 

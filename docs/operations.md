@@ -4,7 +4,7 @@
 
 ## Scheduled ingestion
 
-The cron route claims and processes **no more than one** eligible message per invocation; it does not drain a backlog. The current repository configuration requests one invocation daily at 07:00 UTC, but actual schedule activation must be verified in the hosting project. If the labelled inbox receives more than one eligible message per day, a backlog can grow indefinitely. Treat this as a service-capacity limitation and escalate to the service owner; do not promise a processing SLA based on the configured schedule alone.
+The cron route processes a bounded batch per invocation: default `GMAIL_BATCH_SIZE=5`, with a default 240-second batch time budget. It stops starting new messages when either limit is reached; an in-flight message is not preempted. The current repository configuration still requests one invocation daily at 07:00 UTC, so the default configured ceiling is 5 messages/day. If the labelled inbox receives more than that, a backlog can still grow. Verify schedule activation and tune the scheduler only after confirming the hosting plan/runtime limits; do not promise an SLA from repository configuration alone.
 
 Monitor ingestion run counts and states, Gmail API errors, extraction failures, attachment storage failures, and database connection failures.
 
@@ -33,7 +33,7 @@ POST /api/ingestion-runs/{message_id}/retry
 
 The request uses the authenticated administrator session. A successful response resembles `{"message_id":"<id>","status":"pending"}`. This resets the attempt count and prior error fields; it does not process the email immediately.
 
-7. Verify the run is picked up by a subsequent approved worker/Cron invocation and check its new status, error, and opportunity count. Each invocation processes at most one message. If another failure occurs, stop and investigate rather than looping retries.
+7. Verify the run is picked up by a subsequent approved worker/Cron invocation and check its new status, error, and opportunity count. Each invocation processes up to the configured batch size and time budget. A failed message is recorded and later eligible messages in the same batch are still attempted; investigate repeated failures rather than looping retries.
 
 If a message ID is not in the latest-run listing, or if you cannot verify storage access, escalate to the service/database owner. Do not paste session cookies or storage secrets into documentation or support messages.
 

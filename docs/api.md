@@ -10,7 +10,7 @@ FastAPI exposes interactive documentation at `/docs` and OpenAPI JSON at `/opena
 - `GET /api/auth/me` returns the authenticated user ID and email.
 - `POST /api/auth/logout` clears the session cookies and returns `204 No Content`.
 - `GET /api/health` checks database connectivity.
-- `GET /api/cron/ingest` is not a user endpoint; it requires `Authorization: Bearer <CRON_SECRET>`.
+- `GET /api/cron/ingest` is not a user endpoint; it requires `Authorization: Bearer <CRON_SECRET>` and processes a bounded batch (default up to 5 messages).
 - Other business endpoints require an authenticated session. Mutations also enforce the user's `viewer`, `contributor`, `grant_writer`, or `admin` role.
 
 Example login:
@@ -196,7 +196,7 @@ All entries below require an authenticated user session unless stated otherwise.
 | `POST /api/pipeline/roles` | Admin | `role: null` removes explicit role assignment (default becomes Viewer); an admin cannot remove their own admin role |
 | `POST /api/pipeline/imports/legacy-backup` | Admin | One-time legacy backup import |
 | `POST /api/ingestion-runs/{message_id}/retry` | Admin | Only failed/dead-letter runs |
-| `GET /api/cron/ingest` | Bearer `CRON_SECRET` | Service credential, not an end-user role; processes at most one message |
+| `GET /api/cron/ingest` | Bearer `CRON_SECRET` | Service credential, not an end-user role; processes a bounded batch (default up to 5 messages) |
 
 `GET /api/pipeline/roles` is also admin-only. `GET /api/ingestion-runs` and other business reads require authentication but are available to all application roles.
 

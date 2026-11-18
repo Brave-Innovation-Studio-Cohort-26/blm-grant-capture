@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     gmail_refresh_token: str | None = None
     gmail_label: str = "opportunities"
     gmail_scan_max_pages: int = Field(default=10, ge=1, le=20)
+    gmail_batch_size: int = Field(default=5, ge=1, le=20)
+    gmail_batch_time_budget_seconds: int = Field(default=240, ge=30, le=270)
 
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.5-flash"

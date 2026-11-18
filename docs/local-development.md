@@ -4,7 +4,7 @@
 
 ## Prerequisites
 
-- Python 3.12
+- Python 3.12 (default development version). CI is configured to test Python 3.12–3.14; support on 3.13 and 3.14 remains provisional until those matrix jobs pass.
 - Node.js 20 or later
 - PostgreSQL for API and integration tests
 - Supabase project credentials for auth and hosted database workflows

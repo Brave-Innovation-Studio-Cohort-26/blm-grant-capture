@@ -47,7 +47,7 @@ Do not use shared or production data for `TEST_DATABASE_URL`.
 
 ## CI
 
-GitHub Actions uses PostgreSQL 16, Python 3.12, and Node.js 20 to validate migrations, run backend tests, compile Python, and run the frontend pipeline test.
+GitHub Actions is configured to test Python 3.12, 3.13, and 3.14 against PostgreSQL 16, alongside Node.js 20 checks. Python 3.12 is the established baseline; compatibility on 3.13 and 3.14 remains provisional until their matrix jobs pass. Each matrix job validates migrations, runs backend tests, compiles Python, and runs frontend checks.
 
 
 ## Windows PowerShell PostgreSQL test setup

@@ -144,7 +144,7 @@ The schema lives under `dashboard/supabase` and the ORM models live under `dashb
 
 ## Tech stack
 
-- Python 3.12 (CI-tested)
+- Python 3.12 (default development version); CI targets 3.12–3.14, with 3.13 and 3.14 compatibility provisional until their matrix jobs pass
 - FastAPI
 - SQLAlchemy + PostgreSQL / Supabase
 - Google APIs for Gmail integration

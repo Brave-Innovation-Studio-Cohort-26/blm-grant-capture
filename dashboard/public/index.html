@@ -104,6 +104,13 @@
         <h2 class="ts-title-lg" id="ingestion-title">Ingestion activity</h2>
         <p class="ts-small">Recent scheduled worker runs and message outcomes.</p>
       </div>
+      <div class="ingestion-metrics" id="ingestion-metrics" aria-label="Ingestion run totals">
+        <div><span>Pending</span><strong id="ingestion-pending">—</strong></div>
+        <div><span>Processing</span><strong id="ingestion-processing">—</strong></div>
+        <div><span>Failed</span><strong id="ingestion-failed">—</strong></div>
+        <div><span>Dead letter</span><strong id="ingestion-dead-letter">—</strong></div>
+        <div class="ingestion-last-success"><span>Last successful run</span><strong id="ingestion-last-success">Not recorded</strong></div>
+      </div>
       <div class="table-scroll">
         <table class="ingestion-table">
           <thead><tr><th scope="col">Status</th><th scope="col">Started</th><th scope="col">Attempts</th><th scope="col">Opportunities</th><th scope="col">Last error</th></tr></thead>

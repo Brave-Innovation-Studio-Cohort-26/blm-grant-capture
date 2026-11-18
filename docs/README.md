@@ -11,7 +11,7 @@ Every guide in `docs/` must begin with a document-control line containing:
 - **Intended audience**.
 - **Owner** responsible for reviewing changes. Record the accountable role and named person or approved contact channel when assigned.
 
-The current source baseline for this documentation pass is `851b648`; it is not a product release number. Owner roles below are proposed responsibility assignments, not named organizational contacts. The organization must designate people and support channels before using escalation guidance as an operational contact list.
+The current source baseline for this documentation pass is `ca9998d51c0fc847dd3147ce6cc1106623c93fcf` on `ez-v2-review`; it is not a product release number. Owner roles below are proposed responsibility assignments, not named organizational contacts. The organization must designate people and support channels before using escalation guidance as an operational contact list.
 
 When code, UI labels, permissions, deployment configuration, or business policy changes, update the affected guide and its verification metadata in the same change. Verify technical instructions against code/tests; verify business requirements with an approved Foundation decision. Keep screenshots limited to current staging views with synthetic or properly redacted data, and label their capture date and applicable UI version. Do not present visual references from other products as screenshots of this dashboard.
 
@@ -32,6 +32,10 @@ When code, UI labels, permissions, deployment configuration, or business policy 
 - [API guide](api.md)
 - [Testing](testing.md)
 - [Contributing](contributing.md)
+
+## Demo readiness
+
+- [Demo acceptance and recovery checklist](demo-acceptance.md)
 
 ## Operating the service
 

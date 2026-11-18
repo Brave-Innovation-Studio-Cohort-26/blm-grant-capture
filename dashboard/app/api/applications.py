@@ -22,6 +22,7 @@ from app.db.models import (
     Opportunity,
     UserRole,
 )
+from app.pipeline.audit import record_audit
 from app.pipeline.rules import GateError, require
 
 router = APIRouter(prefix="/applications", tags=["applications"])
@@ -254,6 +255,9 @@ def create_application(
         db.add(application)
         db.flush()
         _event(db, application, user, "draft_status", None, application.draft_status)
+        record_audit(db, entity_type="application", entity_id=application.id, action="create", actor=user,
+                     before=None, after={"opportunity_id": opportunity_id, "application_cycle": application.application_cycle,
+                                         "draft_status": application.draft_status, "requested_amount": application.requested_amount})
         db.commit()
         return {"id": application.id, "opportunity_id": opportunity_id,
                 "application_cycle": application.application_cycle}
@@ -268,6 +272,8 @@ def update_application(
         application = db.get(GrantApplication, application_id, with_for_update=True)
         if application is None:
             raise HTTPException(404, "Application not found.")
+        before = {"draft_status": application.draft_status, "requested_amount": application.requested_amount,
+                  "submitted_at": application.submitted_at}
         if body.draft_status is not None:
             if application.outcome in {"approved", "denied"} and body.draft_status != application.draft_status:
                 raise HTTPException(409, "A decided application cannot change draft status.")
@@ -280,6 +286,11 @@ def update_application(
         if "requested_amount" in body.model_fields_set:
             application.requested_amount = body.requested_amount
         application.updated_at = datetime.now(timezone.utc)
+        after = {"draft_status": application.draft_status, "requested_amount": application.requested_amount,
+                 "submitted_at": application.submitted_at}
+        if before != after:
+            record_audit(db, entity_type="application", entity_id=application.id, action="update", actor=user,
+                         before=before, after=after)
         db.commit()
         return {"id": application.id, "draft_status": application.draft_status,
                 "submitted_at": application.submitted_at}
@@ -303,12 +314,17 @@ def record_decision(
         if body.outcome == "denied" and body.awarded_amount is not None:
             raise HTTPException(422, "A denied application cannot have an awarded amount.")
         previous = application.outcome
+        before = {"outcome": application.outcome, "awarded_amount": application.awarded_amount,
+                  "decision_at": application.decision_at}
         application.outcome = body.outcome
         application.awarded_amount = body.awarded_amount
         application.decision_at = body.decision_at or date.today()
         application.updated_at = datetime.now(timezone.utc)
         if previous != application.outcome:
             _event(db, application, user, "outcome", previous, application.outcome)
+        record_audit(db, entity_type="application", entity_id=application.id, action="decision", actor=user,
+                     before=before, after={"outcome": application.outcome, "awarded_amount": application.awarded_amount,
+                                           "decision_at": application.decision_at})
         db.commit()
         return {"id": application.id, "outcome": application.outcome,
                 "awarded_amount": application.awarded_amount,
@@ -344,6 +360,10 @@ def record_receipt(
             created_by=uuid.UUID(user["id"]),
         )
         db.add(receipt)
+        db.flush()
+        record_audit(db, entity_type="receipt", entity_id=receipt.id, action="receipt_recorded", actor=user,
+                     before=None, after={"application_id": application.id, "amount": receipt.amount,
+                                         "received_on": receipt.received_on, "note": receipt.note})
         db.commit()
         return {"id": receipt.id, "received_total": received + body.amount,
                 "outstanding_amount": application.awarded_amount - received - body.amount}

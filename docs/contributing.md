@@ -2,6 +2,13 @@
 
 > **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; no release version is declared) | Audience: repository contributors | Owner: repository maintainer (individual/contact to be designated).
 
+## Source branches
+
+- `ez-v2-review` is the canonical implementation branch.
+- `dev-review` is the staging branch.
+- Feature branches should start from the latest `ez-v2-review` commit and PR back into it.
+- Do not make direct commits to shared branches. Keep production deployment separate from merging to staging.
+
 ## Workflow
 
 1. Create a focused branch.
@@ -23,7 +30,8 @@
 
 - [ ] Unit or integration coverage added for changed behavior
 - [ ] Frontend behavior test updated where relevant
-- [ ] PostgreSQL migrations validated against a clean database
+- [ ] PostgreSQL migrations validated against a clean disposable database
+- [ ] Staging behavior verified against the exact PR/merge commit SHA when the change affects runtime behavior
 - [ ] Environment variable inventory updated
 - [ ] API and setup documentation remain accurate
 - [ ] No secrets or local database files added

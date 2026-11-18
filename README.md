@@ -13,7 +13,7 @@ This repository contains a grant opportunity capture and review system built aro
 - Opens the Opportunities list filtered to the selected lifecycle stage when a user clicks an hourglass stage
 - Supports scheduled processing through a Vercel cron job
 
-> **Ingestion capacity:** Each `/api/cron/ingest` invocation processes no more than one Gmail message. The current repository schedule is daily at 07:00 UTC. If messages arrive faster than one per day, the backlog can grow; the schedule is configuration, not proof that a hosted deployment is active or keeping up.
+> **Ingestion capacity:** Each `/api/cron/ingest` invocation processes a bounded batch (default: up to 5 messages, with a 240-second batch time budget). The current repository schedule is daily at 07:00 UTC, so configured capacity is at most 5 messages per day until the hosting schedule is increased. Actual schedule activation and backlog health must be verified in the hosting environment.
 
 ## Start here
 
@@ -44,7 +44,7 @@ The system is built as a grant intelligence pipeline that turns inbound funding 
 
 ### 1) Intake and ingestion
 
-A scheduled job or a direct cron call hits the `/api/cron/ingest` route. The cron handler calls `run_one_message()`, which scans the configured Gmail label for the next unprocessed message.
+A scheduled job or a direct cron call hits the `/api/cron/ingest` route. The cron handler calls `run_batch()`, which scans the configured Gmail label and processes up to `GMAIL_BATCH_SIZE` eligible messages, stopping between messages when `GMAIL_BATCH_TIME_BUDGET_SECONDS` is reached.
 
 For each candidate message, the worker:
 
@@ -257,7 +257,7 @@ The PostgreSQL retry/concurrency tests run when `TEST_DATABASE_URL` points to a 
 
 ## Running the worker
 
-The project includes a scheduled ingestion worker that claims and processes a pending Gmail message at a time.
+The project includes a scheduled ingestion worker that claims messages individually and processes a bounded batch per invocation.
 
 ```bash
 cd dashboard
@@ -279,7 +279,7 @@ Typical deployment pattern:
 ## Database and pipeline notes
 
 - The schema definitions live under `dashboard/supabase/`
-- Apply `schema.sql` first, then the numbered SQL migrations in order, including `20261113_ingestion_retry_policy.sql` for retry scheduling and dead-letter state
+- Apply `schema.sql` first, then the numbered SQL migrations in order. Recent migrations include `20261113_ingestion_retry_policy.sql` for retry scheduling and dead-letter state; subsequent migrations may add audit and application-integrity controls.
 - Application models and ORM configuration are located under `dashboard/app/db/`
 - The orchestration layer handles message ingestion from Gmail and pipeline processing of extracted grants
 

@@ -33,6 +33,18 @@ The API separately checks each signed-in user's application role (`viewer`, `con
 
 This describes implementation, not policy approval. The role rules must be confirmed by the Foundation decision owner. Role and retry endpoints are admin-only and are not represented as a staff-facing dashboard screen.
 
+## Authentication hardening and verification limits
+
+The application delegates password verification, token validation, and refresh-token rotation to Supabase Auth. The repository does not implement its own login rate limiter, MFA enrollment, password policy, or breached-password checks. These must be configured and verified in the managed Supabase Auth project; do not assume they are enabled from the presence of the login endpoint.
+
+Before demo sign-off, the Supabase project owner should provide sanitized evidence of:
+- MFA policy and which staff accounts are enrolled or required to enroll.
+- Password policy and breached-password protection settings, where supported.
+- Auth rate limits and abuse controls for password login and token refresh.
+- Redirect URL allow-list and email-confirmation policy appropriate to the organization.
+
+The repository has automated unit coverage for cookie flags, token refresh behavior, missing/expired sessions, and application/pipeline role helpers. The new role-matrix test covers Viewer, Contributor, Grant Writer, Admin, missing role, and unknown role for application writes and pipeline operations. It does not replace live tests with real Supabase users.
+
 ## Content Security Policy
 
 `dashboard/vercel.json` declares a Content-Security-Policy. The FastAPI `SecurityHeadersMiddleware` does not set CSP. Vercel's current configured directives are:

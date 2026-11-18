@@ -136,8 +136,9 @@ def _locked(db: Session, opportunity_id: int, version: int) -> Opportunity:
 def _snapshot(opp: Opportunity) -> dict:
     return {
         k: getattr(opp, k)
-        for k in ("title", "funder", "program", "cycle", "stage", "outcome", "timeline",
-                  "decision_process", "award_amount", "deadline", "notes", "status")
+        for k in ("title", "funder", "program", "cycle", "stage", "outcome", "reviewed",
+                  "qualified", "timeline", "decision_process", "award_amount", "deadline",
+                  "notes", "status", "source", "version")
     }
 
 

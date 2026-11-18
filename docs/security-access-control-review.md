@@ -40,6 +40,12 @@ The app middleware also sets `X-Content-Type-Options: nosniff`, `X-Frame-Options
 
 To verify a deployment, inspect both the dashboard and API response headers (for example with `curl -sS -D - -o NUL https://your-deployed-host/` and `/api/health`) and check DevTools for CSP violations. Confirm the effective Referrer-Policy and whether headers are duplicated. Repeat after changes to either Vercel configuration or app middleware. Do not treat either configured source as proof of the deployed result.
 
+## Additional authentication and role verification
+
+- Password login is proxied to Supabase Auth over HTTPS; this repository does not implement a local login rate limiter, MFA policy, password-strength policy, or breached-password checks. Verify these in the managed Supabase Auth project.
+- Application and pipeline write helpers have explicit regression coverage for Viewer, Contributor, Grant Writer, Admin, missing-role, and unknown-role cases in `dashboard/tests/test_access_control_matrix.py`. This is unit evidence only; live role testing remains required.
+- The retry endpoint has separate admin-only regression coverage. Hosted Supabase role grants, RLS, storage policies, MFA and rate limits are not inspectable from repository code.
+
 ## Findings and follow-up
 
 1. **High — source branch protection needs rechecking.** The original GitHub branch query reported `protected: false`, protection disabled, and no required status checks for `ez-v2-review`; this branch setting was not rechecked against the hosting service on 2026-11-17. Repository admin should verify current settings and, if still unprotected, enable PR-only changes, require the Tests workflow, require at least one approval (if team size permits), dismiss stale approvals, and restrict force-push/deletion.

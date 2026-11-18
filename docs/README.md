@@ -33,6 +33,10 @@ When code, UI labels, permissions, deployment configuration, or business policy 
 - [Testing](testing.md)
 - [Contributing](contributing.md)
 
+## Demo readiness
+
+- [Demo acceptance and recovery checklist](demo-acceptance.md)
+
 ## Operating the service
 
 - [Deployment runbook](deployment.md)

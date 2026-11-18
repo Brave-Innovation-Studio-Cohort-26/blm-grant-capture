@@ -489,6 +489,8 @@ def import_legacy_backup(body: LegacyBackupRequest, user: AuthenticatedUser) -> 
             new_ids[item["legacy_id"]] = opp.opportunity_id
             db.add(StageEvent(opportunity_id=opp.opportunity_id, actor_id=actor, actor_email=user.get("email"),
                               from_stage=None, to_stage=opp.stage, outcome=opp.outcome))
+            record_audit(db, entity_type="opportunity", entity_id=opp.opportunity_id, action="create",
+                         actor=user, before=None, after=_snapshot(opp))
         tasks = 0
         for item in converted["tasks"]:
             link = item["legacy_grant_id"]

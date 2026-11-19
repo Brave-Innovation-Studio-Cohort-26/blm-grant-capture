@@ -42,10 +42,10 @@ The reset flag is intentionally explicit. It refuses to run without the confirma
 
 ## Verify
 
-Run the safety and fixture contract tests from the repository root:
+Run the safety and fixture contract tests from the `dashboard` directory (the same working directory used by CI):
 
 ```bash
-python -m unittest dashboard.tests.test_local_demo_data -v
+python -m unittest tests.test_local_demo_data -v
 ```
 
 Then open the local dashboard and verify the pipeline and applications views. These records are fictional UI/test fixtures, not approved Foundation demo data and not evidence of live ingestion or hosted staging readiness. Replace or remove them before any real-data walkthrough.

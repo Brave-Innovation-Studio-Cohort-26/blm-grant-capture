@@ -29,7 +29,15 @@ The importer recognizes the Grant Finder fields below (column names are case-ins
 
 `title`, `funder`, `support_type`, `program`, `disposition`, `disposition_reason`, `next_action`, `next_deadline`, `full_proposal_deadline`, `timing`, `cycle`, `proposed_use`, `applicant_location`, `project_location`, `beneficiary_area`, `applicant_route`, `published_amount_min`, `published_amount_max`, `published_quantity`, `historical_award`, `suggested_ask`, `required_step`, `eligibility_and_restrictions`, `official_url`, `source_section`, `evidence_text`, `discovery_urls`, `permitted_use`, `lead_time`, `frequency_limit`, `fulfillment_terms`, `event_date`, `date_checked`, `source_conflicts`, `missing_fields`, `requirements`.
 
-Use ISO dates (`YYYY-MM-DD`) where possible. Currency symbols and thousands separators are accepted for amount fields. JSON arrays/objects should be JSON encoded in their cells; discovery URLs and missing fields can also be semicolon-separated. Unknown fields may be left blank. Missing dispositions default to **Verify**, never Ready for review.
+Use ISO dates (`YYYY-MM-DD`) where possible. Currency symbols and thousands separators are accepted for amount fields. JSON arrays/objects should be JSON encoded in their cells; discovery URLs and missing fields can also be semicolon-separated. Unknown fields may be left blank or entered as `Unknown`, `N/A`, or `TBD`.
+
+Classification values are normalized from common spellings:
+- `support_type`: `cash_grant`, `in_kind_donation`, `sponsorship`, or `other`. If missing, it becomes `other` and the record is routed to Verify.
+- `program`: `Brave Pets`, `Brayden's Books`, `Brave Friends Adventures`, `Organization-wide support`, or `Pet Center Expansion`.
+- `disposition`: `Ready for review`, `Verify`, `Partner or invitation needed`, `Monitor`, or `Exclude`.
+- `timing`: `Urgent`, `Main window`, `Rolling`, `Monitor`, or `Unknown`.
+
+Missing dispositions default to **Verify**, never Ready for review.
 
 A minimal file:
 

@@ -212,13 +212,15 @@ async def preview_import(
         raise HTTPException(413, "Files are limited to 10 MB.")
     content_type = upload.content_type or "application/octet-stream"
     digest = hashlib.sha256(data).hexdigest()
-    records, source_text = _extract_records(filename, data)
-    accepted, rejected = _validated(records, source_text)
     with _worker() as db:
         _require_contributor(db, user)
         existing = db.scalar(select(GrantImportBatch).where(GrantImportBatch.file_sha256 == digest))
         if existing is not None:
             raise HTTPException(409, "This exact file has already been uploaded. Open its existing import batch instead.")
+    records, source_text = _extract_records(filename, data)
+    accepted, rejected = _validated(records, source_text)
+    with _worker() as db:
+        _require_contributor(db, user)
         batch = GrantImportBatch(
             filename=filename, content_type=content_type, file_sha256=digest,
             source_file=data, status="preview",
@@ -272,9 +274,16 @@ def commit_import(
                 imported_ids.append(existing.opportunity_id)
                 merged += 1
                 continue
+            program_map = {
+                "Brave Friends Adventures": "Brave Friends",
+                "Brayden's Books": "Brayden’s Books",
+                "Organization-wide support": "General/Other",
+            }
+            dashboard_program = program_map.get(payload.get("program"), payload.get("program"))
             opportunity = db.scalar(select(Opportunity).where(
                 Opportunity.title.ilike(title),
                 Opportunity.funder.is_not_distinct_from(funder),
+                Opportunity.cycle.is_not_distinct_from(str(payload.get("cycle") or "")[:4] or None),
             ).order_by(Opportunity.opportunity_id).limit(1))
             if opportunity is None:
                 opportunity = Opportunity(
@@ -282,7 +291,7 @@ def commit_import(
                     deadline=date.fromisoformat(payload["full_proposal_deadline"]) if payload.get("full_proposal_deadline") else None,
                     award_amount=payload.get("published_amount_max"),
                     status="needs_review", stage=0, outcome="pending", reviewed=False,
-                    qualified=False, program=payload.get("program") if payload.get("program") in rules.PROGRAMS else "General/Other",
+                    qualified=False, program=dashboard_program if dashboard_program in rules.PROGRAMS else "General/Other",
                     cycle=str(payload.get("cycle") or "")[:4] or None,
                     source=f"Bulk import: {batch.filename}",
                 )

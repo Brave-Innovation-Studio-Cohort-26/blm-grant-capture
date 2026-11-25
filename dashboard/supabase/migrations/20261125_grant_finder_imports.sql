@@ -16,6 +16,15 @@ BEGIN
     END IF;
 END
 $migration$;
+ALTER TABLE grants.audit_events
+    DROP CONSTRAINT IF EXISTS audit_events_entity_type_check,
+    DROP CONSTRAINT IF EXISTS audit_events_action_check;
+ALTER TABLE grants.audit_events
+    ADD CONSTRAINT audit_events_entity_type_check
+        CHECK (entity_type IN ('opportunity', 'application', 'receipt', 'grant_import_batch')),
+    ADD CONSTRAINT audit_events_action_check
+        CHECK (action IN ('create', 'update', 'decision', 'receipt_recorded', 'bulk_import_create', 'bulk_import_commit'));
+
 CREATE TABLE IF NOT EXISTS grants.grant_import_batches (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     filename text NOT NULL,

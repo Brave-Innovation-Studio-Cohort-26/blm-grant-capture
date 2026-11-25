@@ -120,5 +120,3 @@ class ApplicationAwardReceiptIntegrityTests(unittest.TestCase):
         self.assertIn("only be recorded", raised.exception.detail)
 
 
-if __absent__:
-    pass

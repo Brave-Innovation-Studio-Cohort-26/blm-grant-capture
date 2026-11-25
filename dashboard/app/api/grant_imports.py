@@ -100,7 +100,6 @@ def _csv_records(data: bytes) -> list[dict[str, Any]]:
         row.pop("opportunity", None)
         row.pop("opportunity_title", None)
         for key, default in {
-            "support_type": "cash_grant", "program": "Organization-wide support",
             "disposition": "Verify", "timing": "Unknown", "discovery_urls": [],
             "source_conflicts": [], "missing_fields": [], "requirements": [],
         }.items():
@@ -132,7 +131,7 @@ def _xlsx_records(data: bytes) -> list[dict[str, Any]]:
             row["title"] = row.get("title") or row.get("opportunity") or row.get("opportunity_title")
             row.pop("opportunity", None)
             row.pop("opportunity_title", None)
-            for key, default in {"support_type":"cash_grant","program":"Organization-wide support","disposition":"Verify","timing":"Unknown","discovery_urls":[],"source_conflicts":[],"missing_fields":[],"requirements":[]}.items():
+            for key, default in {"disposition":"Verify","timing":"Unknown","discovery_urls":[],"source_conflicts":[],"missing_fields":[],"requirements":[]}.items():
                 if not row.get(key):
                     row[key] = default
             if row.get("title"):

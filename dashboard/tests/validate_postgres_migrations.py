@@ -111,6 +111,15 @@ def main() -> None:
         ).fetchone()
         if import_privileges != (True, True, True, True, False, True):
             raise RuntimeError(f"Unexpected Grant Finder import table privileges: {import_privileges!r}")
+        audit_import_checks = connection.execute(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+            "WHERE conrelid = 'grants.audit_events'::regclass "
+            "AND conname IN ('audit_events_entity_type_check', 'audit_events_action_check')"
+        ).fetchall()
+        audit_definitions = " ".join(row[0] for row in audit_import_checks)
+        if "grant_import_batch" not in audit_definitions or "bulk_import_commit" not in audit_definitions:
+            raise RuntimeError("The audit schema does not permit Grant Finder import events.")
+
         support_type = connection.execute(
             "SELECT column_default FROM information_schema.columns "
             "WHERE table_schema = 'grants' AND table_name = 'opportunities' "

@@ -34,7 +34,7 @@ class RetryableError(Exception):
 @lru_cache
 def _claude_client() -> anthropic.Anthropic:
     # The SDK already retries 408/409/429/5xx and connection errors with backoff.
-    return anthropic.Anthropic(api_key=require("anthropic_api_key"), max_retries=3)
+    return anthropic.Anthropic(api_key=require("anthropic_api_key"), max_retries=0)
 
 
 def _call_claude(system: str, prompt: str, schema: type[BaseModel]) -> str:
@@ -54,9 +54,12 @@ def _call_claude(system: str, prompt: str, schema: type[BaseModel]) -> str:
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
         )
-    except (anthropic.RateLimitError, anthropic.InternalServerError, anthropic.APIConnectionError) as error:
-        # Already retried by the SDK; give the outer loop one more chance later.
+    except anthropic.APIConnectionError as error:
         raise RetryableError(str(error)) from error
+    except anthropic.APIStatusError as error:
+        if error.status_code in RETRYABLE_CODES:
+            raise RetryableError(str(error)) from error
+        raise
 
     log.info(
         "claude extraction model=%s stop_reason=%s input_tokens=%s output_tokens=%s request_id=%s",
@@ -127,9 +130,9 @@ def _call_ollama(system: str, prompt: str, schema: type[BaseModel]) -> str:
             f"Ollama HTTP {error.code}: {error.read().decode(errors='replace')}"
         ) from error
     except urllib.error.URLError as error:
-        raise RuntimeError(
+        raise RetryableError(
             f"cannot reach Ollama at {settings.ollama_url} ({error.reason}); "
-            "is `ollama serve` running?"
+            "is ollama serve running?"
         ) from error
 
 
@@ -149,7 +152,7 @@ def generate_json(system: str, prompt: str, schema: type[T]) -> T:
         except (RetryableError, ValidationError) as error:
             if attempt == ATTEMPTS:
                 raise
-            wait = 5 * 2**attempt
+            wait = 2**attempt
             log.warning(
                 "%s attempt %d failed (%s); retrying in %ds",
                 provider,

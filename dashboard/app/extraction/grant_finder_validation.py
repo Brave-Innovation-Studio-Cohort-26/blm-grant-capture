@@ -1,5 +1,6 @@
 """Deterministic validation for Grant Finder CSV and document imports."""
 from __future__ import annotations
+import json
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -18,7 +19,6 @@ NULLABLE_FIELDS = (
     "official_url", "source_section", "evidence_text", "permitted_use", "lead_time",
     "frequency_limit", "fulfillment_terms", "event_date", "date_checked",
 )
-LIST_FIELDS = ("discovery_urls", "source_conflicts", "missing_fields", "requirements")
 
 def eastern_today() -> date:
     return datetime.now(EASTERN).date()

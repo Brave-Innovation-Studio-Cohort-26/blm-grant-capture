@@ -59,7 +59,12 @@ BEGIN
 END
 $migration$;
 GRANT SELECT, INSERT, UPDATE ON grants.grant_import_batches, grants.grant_finder_records TO grants_app;
-GRANT SELECT ON grants.grant_import_batches, grants.grant_finder_records TO grants_api;
+REVOKE ALL ON grants.grant_import_batches, grants.grant_finder_records FROM grants_api;
+GRANT SELECT (
+    id, filename, content_type, file_sha256, status, preview_records,
+    warnings, created_by, created_at, committed_at
+) ON grants.grant_import_batches TO grants_api;
+GRANT SELECT ON grants.grant_finder_records TO grants_api;
 GRANT USAGE, SELECT, UPDATE ON SEQUENCE
     grants.grant_import_batches_id_seq,
     grants.grant_finder_records_id_seq

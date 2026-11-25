@@ -66,7 +66,8 @@ class GrantBulkFileParsingTests(unittest.TestCase):
         merged = _merge_import_payload(previous, incoming, 42)
         self.assertEqual(merged["published_amount_max"], 25000)
         self.assertIn("https://directory.example.net/listing-a", merged["discovery_urls"])
-        self.assertIn("full_proposal_deadline", {item["field"] for item in merged["source_conflicts"]} | set())
+        self.assertIn("published_amount_max", {item["field"] for item in merged["source_conflicts"]})
+        self.assertIn("official_url", {item["field"] for item in merged["source_conflicts"]})
         self.assertNotIn("full_proposal_deadline", merged["missing_fields"])
         self.assertEqual(merged["source_import_batch_ids"], [42])
 

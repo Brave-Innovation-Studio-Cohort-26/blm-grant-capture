@@ -61,6 +61,29 @@ def _valid_url(value: str | None) -> bool:
 def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", as_of: date | None = None) -> tuple[dict[str, Any] | None, list[str]]:
     warnings: list[str] = []
     payload = dict(raw)
+    supplied_missing = list(payload.get("missing_fields") or [])
+    if not payload.get("support_type"):
+        payload["support_type"] = "other"
+        supplied_missing.append("support_type")
+        payload["disposition"] = "Verify"
+    if not payload.get("program"):
+        payload["program"] = "Organization-wide support"
+        supplied_missing.append("program")
+        payload["disposition"] = "Verify"
+    if not payload.get("timing"):
+        payload["timing"] = "Unknown"
+        supplied_missing.append("timing")
+    if not payload.get("disposition"):
+        payload["disposition"] = "Verify"
+        payload["disposition_reason"] = "No disposition was supplied; human review is required."
+        payload["next_action"] = "Review eligibility, timing, and official source evidence."
+    if not payload.get("disposition_reason"):
+        payload["disposition_reason"] = "Reason not supplied; confirm the screening rationale."
+    if not payload.get("next_action"):
+        payload["next_action"] = "Review eligibility, timing, and official source evidence."
+    if not payload.get("date_checked"):
+        payload["date_checked"] = eastern_today().isoformat()
+    payload["missing_fields"] = supplied_missing
     for field in ("next_deadline", "full_proposal_deadline", "event_date", "date_checked"):
         value = payload.get(field)
         if isinstance(value, str) and value.strip().casefold() == "rolling":

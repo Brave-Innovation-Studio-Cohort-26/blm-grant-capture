@@ -101,5 +101,37 @@ class ClaudeProviderTest(unittest.TestCase):
         self.assertIn("opportunities", fmt["schema"]["properties"])
 
 
+class RetryBehaviorTest(unittest.TestCase):
+    def test_ollama_connection_failure_is_retryable(self) -> None:
+        settings = SimpleNamespace(
+            ollama_model="test-model",
+            ollama_url="http://localhost:11434",
+            ollama_context=4096,
+            ollama_timeout=5,
+        )
+        with mock.patch.object(llm_extractor, "get_settings", lambda: settings), mock.patch.object(
+            llm_extractor.urllib.request, "urlopen", side_effect=llm_extractor.urllib.error.URLError("offline")
+        ):
+            with self.assertRaises(llm_extractor.RetryableError):
+                llm_extractor._call_ollama("system", "prompt", ExtractionResultForTest)
+
+    def test_retryable_provider_errors_use_bounded_outer_retries(self) -> None:
+        calls = []
+
+        def temporary_failure(*_args):
+            calls.append(True)
+            raise llm_extractor.RetryableError("temporary outage")
+
+        settings = SimpleNamespace(llm_provider="ollama")
+        with mock.patch.object(llm_extractor, "get_settings", lambda: settings), mock.patch.object(
+            llm_extractor, "_call_ollama", temporary_failure
+        ), mock.patch.object(llm_extractor.time, "sleep") as sleep:
+            with self.assertRaises(llm_extractor.RetryableError):
+                llm_extractor.generate_json("system", "prompt", ExtractionResultForTest)
+
+        self.assertEqual(len(calls), llm_extractor.ATTEMPTS)
+        self.assertEqual(sleep.call_count, llm_extractor.ATTEMPTS - 1)
+
+
 if __name__ == "__main__":
     unittest.main()

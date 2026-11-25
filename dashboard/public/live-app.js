@@ -476,5 +476,90 @@
     notify("No new notifications.");
   });
 
+  var grantImportBatchId = null;
+  var grantImportPreviewButton = $("#grant-import-preview");
+  var grantImportCommitButton = $("#grant-import-commit");
+
+  function renderGrantImportPreview(payload) {
+    var rows = $("#grant-import-preview-rows");
+    rows.replaceChildren();
+    (payload.records || []).forEach(function (item) {
+      var record = item.record || {};
+      var tr = document.createElement("tr");
+      [record.title, record.funder || "Unknown", statusLabel(record.support_type), record.disposition,
+        (item.warnings || []).join(" ") || "—"].forEach(function (value) {
+        var td = document.createElement("td");
+        td.textContent = value || "Unknown";
+        tr.appendChild(td);
+      });
+      rows.appendChild(tr);
+    });
+    $("#grant-import-summary").textContent = payload.accepted + " ready to import · "
+      + payload.rejected + " rejected rows · " + payload.filename;
+    $("#grant-import-preview-results").hidden = false;
+    grantImportCommitButton.disabled = !payload.accepted || !grantImportBatchId;
+  }
+
+  $("#grant-import-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var file = $("#grant-import-file").files[0];
+    var state = $("#grant-import-state");
+    if (!file) {
+      state.textContent = "Choose a file first.";
+      return;
+    }
+    if (!apiBase) {
+      state.textContent = "The API endpoint is not configured securely.";
+      return;
+    }
+    grantImportPreviewButton.disabled = true;
+    grantImportCommitButton.disabled = true;
+    $("#grant-import-preview-results").hidden = true;
+    state.textContent = "Uploading file and preparing a validated preview…";
+    try {
+      var form = new FormData();
+      form.append("upload", file);
+      var response = await fetch(apiBase + "/grant-imports/preview", {
+        method: "POST", credentials: "include", body: form,
+        headers: { Accept: "application/json" }
+      });
+      var payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Import preview failed (HTTP " + response.status + ").");
+      grantImportBatchId = payload.batch_id;
+      renderGrantImportPreview(payload);
+      state.textContent = "Preview saved. Nothing has been written to the opportunities table yet.";
+    } catch (error) {
+      state.textContent = error.message || "Could not prepare the import preview.";
+      grantImportBatchId = null;
+    } finally {
+      grantImportPreviewButton.disabled = false;
+    }
+  });
+
+  grantImportCommitButton.addEventListener("click", async function () {
+    if (!grantImportBatchId || !apiBase) return;
+    grantImportCommitButton.disabled = true;
+    $("#grant-import-state").textContent = "Saving reviewed records to Supabase…";
+    try {
+      var response = await fetch(apiBase + "/grant-imports/" + encodeURIComponent(grantImportBatchId) + "/commit", {
+        method: "POST", credentials: "include",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: true })
+      });
+      var payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Could not commit the import (HTTP " + response.status + ").");
+      $("#grant-import-state").textContent = "Import saved. " + payload.created + " new opportunities created; "
+        + payload.merged + " existing opportunities matched.";
+      $("#grant-import-preview-results").hidden = true;
+      $("#grant-import-file").value = "";
+      grantImportBatchId = null;
+      apiOffset = 0;
+      await loadOpportunities();
+    } catch (error) {
+      $("#grant-import-state").textContent = error.message || "Could not save this import.";
+      grantImportCommitButton.disabled = false;
+    }
+  });
+
   void loadOpportunities();
 })();

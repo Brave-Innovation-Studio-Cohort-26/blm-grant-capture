@@ -41,6 +41,7 @@ class OpportunitySummary(BaseModel):
     opportunity_id: int
     title: str
     funder: str | None
+    support_type: str = "cash_grant"
     deadline: date | None
     award_amount: Decimal | None
     status: OpportunityStatus

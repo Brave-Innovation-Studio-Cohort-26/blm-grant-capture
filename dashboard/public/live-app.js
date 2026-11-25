@@ -476,6 +476,15 @@
     notify("No new notifications.");
   });
 
+  window.addEventListener("grant-authenticated", function () {
+    $("#grant-import-state").textContent = "Choose a file to prepare a reviewable import preview.";
+  });
+  window.addEventListener("grant-signed-out", function () {
+    $("#grant-import-state").textContent = "Sign in with a contributor account to import grant records.";
+    $("#grant-import-preview-results").hidden = true;
+    grantImportBatchId = null;
+  });
+
   var grantImportBatchId = null;
   var grantImportPreviewButton = $("#grant-import-preview");
   var grantImportCommitButton = $("#grant-import-commit");

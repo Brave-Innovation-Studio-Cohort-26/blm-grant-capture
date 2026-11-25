@@ -3,7 +3,7 @@ from io import BytesIO
 
 from openpyxl import Workbook
 
-from app.api.grant_imports import _csv_records, _xlsx_records
+from app.api.grant_imports import _csv_records, _merge_import_payload, _xlsx_records
 from app.extraction.grant_finder_validation import validate_grant_finder_record
 
 
@@ -43,6 +43,32 @@ class GrantBulkFileParsingTests(unittest.TestCase):
         normalized, _ = validate_grant_finder_record(rows[0])
         self.assertEqual(normalized["disposition"], "Verify")
         self.assertEqual(normalized["support_type"], "other")
+
+    def test_duplicate_import_preserves_conflicting_values_and_source_urls(self):
+        previous = {
+            "official_url": "https://funder.example.org/program-a",
+            "published_amount_max": 25000,
+            "discovery_urls": ["https://directory.example.org/listing-a"],
+            "source_conflicts": [],
+            "requirements": [],
+            "missing_fields": ["full_proposal_deadline"],
+        }
+        incoming = {
+            "official_url": "https://funder.example.org/program-a?cycle=2027",
+            "published_amount_max": 30000,
+            "full_proposal_deadline": "2027-01-15",
+            "discovery_urls": ["https://directory.example.net/listing-a"],
+            "source_conflicts": [],
+            "requirements": [{"description": "501(c)(3)", "evidence_text": "Must be a 501(c)(3)."}],
+            "missing_fields": [],
+            "date_checked": "2026-11-25",
+        }
+        merged = _merge_import_payload(previous, incoming, 42)
+        self.assertEqual(merged["published_amount_max"], 25000)
+        self.assertIn("https://directory.example.net/listing-a", merged["discovery_urls"])
+        self.assertIn("full_proposal_deadline", {item["field"] for item in merged["source_conflicts"]} | set())
+        self.assertNotIn("full_proposal_deadline", merged["missing_fields"])
+        self.assertEqual(merged["source_import_batch_ids"], [42])
 
     def test_unknown_or_missing_evidence_is_not_ready_for_review(self):
         row = {

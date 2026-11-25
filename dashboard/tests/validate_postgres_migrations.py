@@ -35,6 +35,7 @@ def main() -> None:
         apply_sql(connection, "supabase/migrations/20261117_audit_history.sql")
         apply_sql(connection, "supabase/migrations/20261118_application_integrity.sql")
         apply_sql(connection, "supabase/migrations/20261125_function_search_path.sql")
+        apply_sql(connection, "supabase/migrations/20261125_grant_finder_imports.sql")
         rows = connection.execute(
             """
             SELECT gmail_message_id, status, next_retry_at
@@ -99,6 +100,23 @@ def main() -> None:
         if trigger_count != 1:
             raise RuntimeError("The append-only audit trigger is missing.")
 
+
+        import_privileges = connection.execute(
+            "SELECT has_table_privilege('grants_app', 'grants.grant_import_batches', 'SELECT'), "
+            "has_table_privilege('grants_app', 'grants.grant_import_batches', 'INSERT'), "
+            "has_table_privilege('grants_app', 'grants.grant_finder_records', 'UPDATE'), "
+            "has_table_privilege('grants_api', 'grants.grant_import_batches', 'SELECT'), "
+            "has_table_privilege('grants_api', 'grants.grant_import_batches', 'INSERT')"
+        ).fetchone()
+        if import_privileges != (True, True, True, True, False):
+            raise RuntimeError(f"Unexpected Grant Finder import table privileges: {import_privileges!r}")
+        support_type = connection.execute(
+            "SELECT column_default FROM information_schema.columns "
+            "WHERE table_schema = 'grants' AND table_name = 'opportunities' "
+            "AND column_name = 'support_type'"
+        ).fetchone()
+        if support_type is None or "cash_grant" not in support_type[0]:
+            raise RuntimeError("The opportunity support_type migration is missing or has no safe default.")
 
         trigger_names = connection.execute(
             "SELECT tgname FROM pg_trigger "

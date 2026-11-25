@@ -3,7 +3,7 @@
 ALTER TABLE grants.opportunities
     ADD COLUMN IF NOT EXISTS support_type text NOT NULL DEFAULT 'cash_grant';
 
-DO $
+DO $migration$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint
@@ -15,7 +15,7 @@ BEGIN
             CHECK (support_type IN ('cash_grant', 'in_kind_donation', 'sponsorship', 'other'));
     END IF;
 END
-$;
+$migration$;
 CREATE TABLE IF NOT EXISTS grants.grant_import_batches (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     filename text NOT NULL,

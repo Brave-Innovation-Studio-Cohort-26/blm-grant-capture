@@ -33,7 +33,7 @@ class RetryableError(Exception):
 
 @lru_cache
 def _claude_client() -> anthropic.Anthropic:
-    # The SDK already retries 408/409/429/5xx and connection errors with backoff.
+    # The outer provider loop owns retries so attempts and delays stay bounded.
     return anthropic.Anthropic(api_key=require("anthropic_api_key"), max_retries=0)
 
 

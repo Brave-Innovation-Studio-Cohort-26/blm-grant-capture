@@ -72,6 +72,9 @@ def _decode_json_fields(row: dict[str, Any]) -> dict[str, Any]:
     for key in ("discovery_urls", "source_conflicts", "missing_fields", "requirements"):
         value = row.get(key)
         if isinstance(value, str) and value.strip():
+            if value.strip().casefold() in {"unknown", "n/a", "na", "tbd", "not provided", "none", "null"}:
+                row[key] = []
+                continue
             try:
                 row[key] = json.loads(value)
             except json.JSONDecodeError:

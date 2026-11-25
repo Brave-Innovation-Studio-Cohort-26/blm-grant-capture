@@ -19,6 +19,7 @@ Every guide in `docs/` should identify its last verification date, applicable so
 ## Grant discovery and research
 
 - [Grant Finder Prompt v1](prompts/grant-finder-v1.md) — versioned research instructions for discovering cash grants and in-kind support, screening eligibility, tracking source coverage, and preparing the four-tab Google Sheet deliverable. This is a research-agent prompt and is separate from the Gmail alert extraction prompt used by the ingestion worker.
+- [Bulk grant import](bulk-grant-import.md) — supported file formats, CSV columns, preview/commit workflow, Supabase persistence, deduplication, and deployment checklist.
 
 ## Building and maintaining
 

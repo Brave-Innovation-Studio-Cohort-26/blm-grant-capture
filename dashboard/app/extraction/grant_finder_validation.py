@@ -126,6 +126,12 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
             warnings.append("Evidence quote was not found verbatim in the uploaded source.")
     elif evidence and not source_text:
         warnings.append("Evidence could not be checked against source text.")
+        if record["disposition"] == "Ready for review":
+            record["disposition"] = "Verify"
+            record["disposition_reason"] = (
+                (record.get("disposition_reason") or "").strip()
+                + " Downgraded to Verify because the uploaded spreadsheet did not provide source text for evidence verification."
+            ).strip()
     deadline = record.get("next_deadline")
     if deadline and record.get("timing") not in {"Rolling", "Monitor"}:
         days = (date.fromisoformat(deadline) - (as_of or eastern_today())).days

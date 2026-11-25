@@ -105,10 +105,11 @@ def main() -> None:
             "SELECT has_table_privilege('grants_app', 'grants.grant_import_batches', 'SELECT'), "
             "has_table_privilege('grants_app', 'grants.grant_import_batches', 'INSERT'), "
             "has_table_privilege('grants_app', 'grants.grant_finder_records', 'UPDATE'), "
-            "has_table_privilege('grants_api', 'grants.grant_import_batches', 'SELECT'), "
-            "has_table_privilege('grants_api', 'grants.grant_import_batches', 'INSERT')"
+            "has_column_privilege('grants_api', 'grants.grant_import_batches', 'filename', 'SELECT'), "
+            "has_column_privilege('grants_api', 'grants.grant_import_batches', 'source_file', 'SELECT'), "
+            "has_table_privilege('grants_api', 'grants.grant_finder_records', 'SELECT')"
         ).fetchone()
-        if import_privileges != (True, True, True, True, False):
+        if import_privileges != (True, True, True, True, False, True):
             raise RuntimeError(f"Unexpected Grant Finder import table privileges: {import_privileges!r}")
         support_type = connection.execute(
             "SELECT column_default FROM information_schema.columns "

@@ -500,3 +500,24 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .ingestion-metrics .ingestion-last-success { grid-column: 1 / -1; }
 .ingestion-metrics .ingestion-last-success strong { font: 500 12px/1.4 var(--font-sans); }
 @media (max-width: 720px) { .ingestion-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+
+/* ---------- Bulk grant import ---------- */
+.grant-import-panel { overflow: visible; }
+.grant-import-form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.grant-import-form label { font-size: 11px; color: var(--color-ink); }
+.grant-import-form input[type="file"] {
+  max-width: min(520px, 100%); min-height: 38px; padding: 7px;
+  border: 1px solid var(--color-line); border-radius: var(--radius-control);
+  background: var(--color-surface); color: var(--color-ink); font: 400 11px var(--font-sans);
+}
+.grant-import-form .ts-micro { flex-basis: 100%; }
+#grant-import-preview-results { min-width: 0; }
+#grant-import-preview-results .dialog-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+#grant-import-commit:disabled, #grant-import-preview:disabled { opacity: .55; cursor: wait; }
+#grant-import-preview-rows td { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .grant-import-form { align-items: stretch; flex-direction: column; }
+  .grant-import-form input[type="file"] { width: 100%; max-width: 100%; }
+  .grant-import-form .btn { justify-content: center; }
+}

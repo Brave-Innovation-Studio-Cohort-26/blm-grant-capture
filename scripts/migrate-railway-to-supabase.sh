@@ -139,13 +139,17 @@ SELECT setval('grants.opportunities_opportunity_id_seq', coalesce((SELECT max(op
 SELECT setval('grants.requirements_id_seq', coalesce((SELECT max(id) FROM grants.requirements), 0) + 1, false);
 SELECT setval('grants.documents_id_seq', coalesce((SELECT max(id) FROM grants.documents), 0) + 1, false);
 SQL
+    # Check expected counts before COMMIT; ON_ERROR_STOP rolls back on mismatch.
+    while IFS='|' read -r table expected; do
+        case "$table" in
+            opportunities) qualified='grants.opportunities' ;;
+            requirements) qualified='grants.requirements' ;;
+            documents) qualified='grants.documents' ;;
+            *) echo "error: unexpected source count row: $table" >&2; exit 1 ;;
+        esac
+        printf "DO \\\$\\$ BEGIN IF (SELECT count(*) FROM %s) <> %s THEN RAISE EXCEPTION 'row count mismatch for %s'; END IF; END \\\$\\$;\\n" "$qualified" "$expected" "$table"
+    done <<< "$SOURCE_COUNTS"
 } | psql "$SUPABASE_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 --single-transaction >/dev/null
 
-echo ">> verifying row counts match..."
-TARGET_AFTER="$(count_rows "$SUPABASE_DATABASE_URL")"
-echo "$TARGET_AFTER"
-if [[ "$SOURCE_COUNTS" != "$TARGET_AFTER" ]]; then
-    echo "error: row counts differ between Railway and Supabase" >&2
-    exit 1
-fi
+echo ">> verified source and target row counts inside the import transaction"
 echo ">> done: Railway data copied to Supabase. Railway was not modified."

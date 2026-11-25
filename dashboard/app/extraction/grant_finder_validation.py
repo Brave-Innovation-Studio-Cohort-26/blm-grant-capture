@@ -234,7 +234,7 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
                 (record.get("disposition_reason") or "").strip()
                 + " Downgraded to Verify because requirement-level evidence is incomplete or unverified."
             ).strip()
-    if record["disposition"] == "Exclude" and "evidence_text" in record["missing_fields"]:
+    if record["disposition"] == "Exclude" and ({"evidence_text", "requirements_evidence"} & set(record["missing_fields"])):
         record["disposition"] = "Verify"
         record["disposition_reason"] = (
             (record.get("disposition_reason") or "").strip()

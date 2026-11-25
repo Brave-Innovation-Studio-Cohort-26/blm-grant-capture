@@ -43,7 +43,7 @@ Supabase API keys. Login and refresh tokens are held in `HttpOnly`,
   function duration for ingestion.
 - A Supabase project with Auth, the grants schema, a transaction pooler, and
   a private S3-compatible Storage bucket.
-- Gmail read-only OAuth credentials and a Gemini API key.
+- Gmail read-only OAuth credentials and an Anthropic API key (Claude extraction).
 
 ## Supabase setup
 
@@ -91,9 +91,12 @@ repository ignores `.env`.
 | `GMAIL_REFRESH_TOKEN` | Required | Gmail read-only refresh token |
 | `GMAIL_LABEL` | Optional | Gmail label; defaults to `opportunities` |
 | `GMAIL_SCAN_MAX_PAGES` | Optional | Bounded scan window, 1–20 pages |
-| `GEMINI_API_KEY` | Required | Gemini API credential |
+| `LLM_PROVIDER` | Optional | `claude` by default; `gemini` or `ollama` as alternatives |
+| `ANTHROPIC_API_KEY` | Required | Anthropic API key used for Claude extraction |
+| `ANTHROPIC_MODEL` | Optional | Defaults to `claude-opus-5-5` |
+| `ANTHROPIC_EFFORT` | Optional | `low`/`medium`/`high`/`xhigh`/`max`; defaults to `high` |
+| `GEMINI_API_KEY` | Optional | Gemini API credential, only when `LLM_PROVIDER=gemini` |
 | `GEMINI_MODEL` | Optional | Defaults to `gemini-2.5-flash` |
-| `LLM_PROVIDER` | Optional | `gemini` by default; `ollama` for a separately reachable Ollama service |
 | `OLLAMA_URL` | Optional | Ollama server URL when using that provider |
 | `OLLAMA_MODEL` | Optional | Defaults to `llama3.1:8b` |
 | `OLLAMA_CONTEXT` | Optional | Defaults to `32768` tokens |
@@ -126,10 +129,10 @@ Fill `.env` with staging credentials. Run the API:
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
-In another terminal, serve the dashboard:
+In another terminal, serve the dashboard (the static files live in `public/`):
 
 ```powershell
-Set-Location .\dashboard_2
+Set-Location .\dashboard_2\public
 py -3 -m http.server 8001
 ```
 
@@ -165,7 +168,7 @@ python -m pytest
    `dashboard_2`.
 2. Configure all server-side variables from the table, including separate
    `API_DATABASE_URL` and `WORKER_DATABASE_URL` roles, `CRON_SECRET`, Gmail,
-   Gemini, and private Storage credentials. Do not mark secrets as public.
+   Anthropic, and private Storage credentials. Do not mark secrets as public.
 3. Deploy. The `vercel.json` schedule invokes `/api/cron/ingest` daily at
    07:00 UTC; Vercel authenticates the scheduled request using `CRON_SECRET`.
    The function processes at most one message per invocation.

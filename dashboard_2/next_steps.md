@@ -50,20 +50,21 @@ warning if you control the Cloud project, recognize the app, and intended to
 authorize this staging account. Do not authorize a credential from an
 untrusted source.
 
-## 2. Configure Gemini for staging
+## 2. Configure Claude for staging
 
-1. Create a Gemini API key in the provider account intended for staging.
-2. Add it to `.env` as `GEMINI_API_KEY`.
-3. Set `LLM_PROVIDER=gemini`. `GEMINI_MODEL` may be omitted to use the
-   configured default, or set explicitly if you have chosen another supported
-   model.
+1. Create an Anthropic API key at console.anthropic.com in the account intended
+   for staging.
+2. Add it to `.env` as `ANTHROPIC_API_KEY`.
+3. Set `LLM_PROVIDER=claude` (the default). `ANTHROPIC_MODEL` defaults to
+   `claude-opus-5-5`; `ANTHROPIC_EFFORT` defaults to `high`. Gemini remains
+   available with `LLM_PROVIDER=gemini` and `GEMINI_API_KEY`.
 4. Keep the key server-side. Do not add it to static files, HTML, JavaScript,
    or any `NEXT_PUBLIC_` variable.
 
 ## 3. Run one controlled ingestion
 
 1. Confirm that the staging `.env` contains the `WORKER_DATABASE_URL` for
-   `grants_app`, Gmail credentials, Gemini key, and private Storage settings.
+   `grants_app`, Gmail credentials, Anthropic key, and private Storage settings.
 2. Confirm `GMAIL_LABEL` points only to the label containing the one test
    message.
 3. From PowerShell in `dashboard_2`, run:
@@ -102,7 +103,7 @@ Do this after the controlled local run succeeds.
 3. Add a strong, randomly generated `CRON_SECRET` of at least 32 characters.
    Do not use the database password or another service's secret for this.
 4. Set `AUTH_COOKIE_SECURE=true` for the deployed site. Configure all Gmail,
-   Gemini, and Storage credentials as server-side secrets; do not expose them
+   Anthropic, and Storage credentials as server-side secrets; do not expose them
    to the browser.
 5. Check the Vercel plan's current cron frequency and function-duration limits.
    `vercel.json` requests a 300-second function duration and schedules

@@ -26,9 +26,13 @@ class Settings(BaseSettings):
     gmail_label: str = "opportunities"
     gmail_scan_max_pages: int = Field(default=10, ge=1, le=20)
 
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-opus-5-5"
+    anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
+
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.5-flash"
-    llm_provider: Literal["gemini", "ollama"] = "gemini"
+    llm_provider: Literal["claude", "gemini", "ollama"] = "claude"
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.1:8b"
     ollama_context: int = 32768

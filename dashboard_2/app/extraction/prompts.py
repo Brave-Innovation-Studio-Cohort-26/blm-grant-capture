@@ -1,4 +1,4 @@
-"""Stores the prompt given to Gemini."""
+"""Stores the prompt given to the extraction LLM (Claude by default)."""
 
 import json
 

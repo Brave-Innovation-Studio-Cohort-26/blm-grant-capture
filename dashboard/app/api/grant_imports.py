@@ -298,11 +298,14 @@ def commit_import(
             opportunity = db.scalar(select(Opportunity).where(
                 Opportunity.title.ilike(title),
                 Opportunity.funder.is_not_distinct_from(funder),
+                Opportunity.support_type == payload.get("support_type", "cash_grant"),
+                Opportunity.program == dashboard_program,
                 Opportunity.cycle.is_not_distinct_from(str(payload.get("cycle") or "")[:4] or None),
             ).order_by(Opportunity.opportunity_id).limit(1))
             if opportunity is None:
                 opportunity = Opportunity(
                     title=title[:200], funder=funder,
+                    support_type=payload.get("support_type", "cash_grant"),
                     deadline=date.fromisoformat(payload["full_proposal_deadline"]) if payload.get("full_proposal_deadline") else None,
                     award_amount=payload.get("published_amount_max"),
                     status="needs_review", stage=0, outcome="pending", reviewed=False,

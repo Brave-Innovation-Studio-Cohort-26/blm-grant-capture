@@ -157,7 +157,7 @@ SQL
             documents) qualified='grants.documents' ;;
             *) echo "error: unexpected source count row: $table" >&2; exit 1 ;;
         esac
-        printf "DO \\\$\\$ BEGIN IF (SELECT count(*) FROM %s) <> %s THEN RAISE EXCEPTION 'row count mismatch for %s'; END IF; END \\\$\\$;\\n" "$qualified" "$expected" "$table"
+        printf 'DO $$ BEGIN IF (SELECT count(*) FROM %s) <> %s THEN RAISE EXCEPTION \'row count mismatch for %s\'; END IF; END $$;\n' "$qualified" "$expected" "$table"
     done <<< "$SOURCE_COUNTS"
 } | psql "$SUPABASE_SAFE_URL" -X -q -v ON_ERROR_STOP=1 --single-transaction >/dev/null
 

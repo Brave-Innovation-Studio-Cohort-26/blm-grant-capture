@@ -31,9 +31,12 @@ def parse_iso_date(value: Any, field: str) -> tuple[str | None, str | None]:
         return date.fromisoformat(raw).isoformat(), None
     except ValueError:
         try:
-            return datetime.strptime(raw, "%m/%d/%Y").date().isoformat(), None
+            return datetime.fromisoformat(raw).date().isoformat(), None
         except ValueError:
-            return None, f"{field} is not a valid date; use YYYY-MM-DD."
+            try:
+                return datetime.strptime(raw, "%m/%d/%Y").date().isoformat(), None
+            except ValueError:
+                return None, f"{field} is not a valid date; use YYYY-MM-DD."
 
 def _amount(value: Any, field: str) -> tuple[float | None, str | None]:
     if value is None or str(value).strip() == "":
@@ -89,7 +92,8 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
     for field in NULLABLE_FIELDS:
         payload.setdefault(field, None)
     for field, default in (("discovery_urls", []), ("source_conflicts", []), ("missing_fields", []), ("requirements", [])):
-        payload.setdefault(field, default)
+        if not payload.get(field):
+            payload[field] = default
     if not payload.get("disposition"):
         payload["disposition"] = "Verify"
         payload["disposition_reason"] = payload.get("disposition_reason") or "No disposition supplied; human verification is required."
@@ -113,8 +117,10 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
         warnings.append("Ready for review was downgraded to Verify because material facts are missing.")
     evidence = record.get("evidence_text")
     if evidence and source_text:
-        normalize = lambda text: " ".join(text.split()).casefold()
-        if normalize(evidence) not in normalize(source_text):
+        def normalize_quote(value: str) -> str:
+            return " ".join(value.split()).casefold()
+
+        if normalize_quote(evidence) not in normalize_quote(source_text):
             record["evidence_text"] = None
             record["missing_fields"] = sorted(set(record["missing_fields"]) | {"evidence_text"})
             warnings.append("Evidence quote was not found verbatim in the uploaded source.")

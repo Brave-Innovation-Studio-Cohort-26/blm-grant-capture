@@ -17,9 +17,10 @@ class GrantBulkFileParsingTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["title"], "Pediatric Family Fund")
         self.assertEqual(rows[0]["published_amount_max"], "25000")
-        self.assertEqual(rows[0]["disposition"], "Verify")
-        self.assertEqual(rows[0]["support_type"], "other")
-        self.assertIn("support_type", rows[0]["missing_fields"])
+        normalized, _ = validate_grant_finder_record(rows[0], source_text=data.decode())
+        self.assertEqual(normalized["disposition"], "Verify")
+        self.assertEqual(normalized["support_type"], "other")
+        self.assertIn("support_type", normalized["missing_fields"])
 
     def test_csv_rejects_missing_title_column(self):
         with self.assertRaisesRegex(Exception, "title"):
@@ -39,8 +40,9 @@ class GrantBulkFileParsingTests(unittest.TestCase):
         rows = _xlsx_records(output.getvalue())
         self.assertEqual(rows[0]["title"], "Book Donation Program")
         self.assertEqual(rows[0]["published_amount_max"], "1000")
-        self.assertEqual(rows[0]["disposition"], "Verify")
-        self.assertEqual(rows[0]["support_type"], "other")
+        normalized, _ = validate_grant_finder_record(rows[0])
+        self.assertEqual(normalized["disposition"], "Verify")
+        self.assertEqual(normalized["support_type"], "other")
 
     def test_unknown_or_missing_evidence_is_not_ready_for_review(self):
         row = {

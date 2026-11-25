@@ -47,7 +47,17 @@ CREATE INDEX IF NOT EXISTS grant_finder_records_opportunity_idx
 CREATE INDEX IF NOT EXISTS grant_import_batches_created_at_idx
     ON grants.grant_import_batches(created_at DESC);
 
-REVOKE ALL ON grants.grant_import_batches, grants.grant_finder_records FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON grants.grant_import_batches, grants.grant_finder_records FROM PUBLIC;
+DO $migration$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        REVOKE ALL ON grants.grant_import_batches, grants.grant_finder_records FROM anon;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+        REVOKE ALL ON grants.grant_import_batches, grants.grant_finder_records FROM authenticated;
+    END IF;
+END
+$migration$;
 GRANT SELECT, INSERT, UPDATE ON grants.grant_import_batches, grants.grant_finder_records TO grants_app;
 GRANT SELECT ON grants.grant_import_batches, grants.grant_finder_records TO grants_api;
 GRANT USAGE, SELECT, UPDATE ON SEQUENCE

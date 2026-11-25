@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from app.extraction.grant_finder_schemas import GrantFinderOpportunity
 
 EASTERN = ZoneInfo("America/New_York")
+UNKNOWN_VALUES = {"", "unknown", "n/a", "na", "tbd", "not provided", "none", "null"}
 MATERIAL_FIELDS = ("applicant_route", "applicant_location", "project_location", "beneficiary_area", "eligibility_and_restrictions", "official_url", "evidence_text")
 NULLABLE_FIELDS = (
     "funder", "disposition_reason", "next_action", "next_deadline", "full_proposal_deadline",
@@ -27,6 +28,8 @@ def parse_iso_date(value: Any, field: str) -> tuple[str | None, str | None]:
     if value is None or str(value).strip() == "":
         return None, None
     raw = str(value).strip()
+    if raw.casefold() in UNKNOWN_VALUES or raw.casefold() == "rolling":
+        return None, None
     try:
         return date.fromisoformat(raw).isoformat(), None
     except ValueError:
@@ -39,7 +42,7 @@ def parse_iso_date(value: Any, field: str) -> tuple[str | None, str | None]:
                 return None, f"{field} is not a valid date; use YYYY-MM-DD."
 
 def _amount(value: Any, field: str) -> tuple[float | None, str | None]:
-    if value is None or str(value).strip() == "":
+    if value is None or str(value).strip().casefold() in UNKNOWN_VALUES:
         return None, None
     try:
         amount = Decimal(str(value).strip().replace("$", "").replace(",", "").replace("USD", "").strip())
@@ -61,19 +64,23 @@ def _valid_url(value: str | None) -> bool:
 def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", as_of: date | None = None) -> tuple[dict[str, Any] | None, list[str]]:
     warnings: list[str] = []
     payload = dict(raw)
+    for field in NULLABLE_FIELDS:
+        value = payload.get(field)
+        if isinstance(value, str) and value.strip().casefold() in UNKNOWN_VALUES:
+            payload[field] = None
     supplied_missing = list(payload.get("missing_fields") or [])
-    if not payload.get("support_type"):
+    if not payload.get("support_type") or str(payload.get("support_type")).strip().casefold() in UNKNOWN_VALUES:
         payload["support_type"] = "other"
         supplied_missing.append("support_type")
         payload["disposition"] = "Verify"
-    if not payload.get("program"):
+    if not payload.get("program") or str(payload.get("program")).strip().casefold() in UNKNOWN_VALUES:
         payload["program"] = "Organization-wide support"
         supplied_missing.append("program")
         payload["disposition"] = "Verify"
-    if not payload.get("timing"):
+    if not payload.get("timing") or str(payload.get("timing")).strip().casefold() in UNKNOWN_VALUES:
         payload["timing"] = "Unknown"
         supplied_missing.append("timing")
-    if not payload.get("disposition"):
+    if not payload.get("disposition") or str(payload.get("disposition")).strip().casefold() in UNKNOWN_VALUES:
         payload["disposition"] = "Verify"
         payload["disposition_reason"] = "No disposition was supplied; human review is required."
         payload["next_action"] = "Review eligibility, timing, and official source evidence."
@@ -107,6 +114,8 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
     if payload.get("official_url") and not _valid_url(str(payload["official_url"])):
         warnings.append("official_url must be an absolute HTTP or HTTPS URL.")
     urls = payload.get("discovery_urls") or []
+    if isinstance(urls, str) and urls.strip().casefold() in UNKNOWN_VALUES:
+        urls = []
     if isinstance(urls, str):
         try:
             urls = json.loads(urls)

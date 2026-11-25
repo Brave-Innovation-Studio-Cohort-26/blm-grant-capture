@@ -78,7 +78,7 @@ def _decode_json_fields(row: dict[str, Any]) -> dict[str, Any]:
                 if key in {"discovery_urls", "missing_fields"}:
                     row[key] = [part.strip() for part in value.replace("\n", ";").split(";") if part.strip()]
                 else:
-                    row[key] = []
+                    raise HTTPException(422, f"CSV/XLSX column {key} must contain valid JSON.")
     return row
 
 

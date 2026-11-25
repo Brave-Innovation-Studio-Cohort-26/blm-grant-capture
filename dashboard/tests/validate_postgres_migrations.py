@@ -137,9 +137,49 @@ def main() -> None:
             raise RuntimeError("Application/receipt integrity triggers are missing.")
 
         opportunity_id = connection.execute(
-            "INSERT INTO grants.opportunities (title) VALUES (%s) RETURNING opportunity_id",
-            (f"integrity-test-{uuid.uuid4()}",),
+            "INSERT INTO grants.opportunities (title, support_type) VALUES (%s, %s) RETURNING opportunity_id",
+            (f"integrity-test-{uuid.uuid4()}", "in_kind_donation"),
         ).fetchone()[0]
+        source_bytes = b"title,funder\\nCommunity Book Donation,Example Foundation\\n"
+        import_hash = str(uuid.uuid4())
+        batch_id = connection.execute(
+            """
+            INSERT INTO grants.grant_import_batches
+                (filename, content_type, file_sha256, source_file, preview_records, warnings, created_by)
+            VALUES (%s, %s, %s, %s, %s::jsonb, %s::jsonb, %s)
+            RETURNING id
+            """,
+            (
+                "test-grants.csv", "text/csv", import_hash, source_bytes,
+                '[{"title":"Community Book Donation"}]', "[]", str(uuid.uuid4()),
+            ),
+        ).fetchone()[0]
+        connection.execute(
+            """
+            INSERT INTO grants.grant_finder_records
+                (import_batch_id, opportunity_id, identity_key, payload)
+            VALUES (%s, %s, %s, %s::jsonb)
+            """,
+            (
+                batch_id, opportunity_id, f"migration-test-{uuid.uuid4()}",
+                '{"title":"Community Book Donation","support_type":"in_kind_donation"}',
+            ),
+        )
+        persisted_import = connection.execute(
+            """
+            SELECT octet_length(batch.source_file), batch.preview_records -> 0 ->> 'title',
+                   record.payload ->> 'support_type', opportunity.support_type
+            FROM grants.grant_import_batches AS batch
+            JOIN grants.grant_finder_records AS record ON record.import_batch_id = batch.id
+            JOIN grants.opportunities AS opportunity ON opportunity.opportunity_id = record.opportunity_id
+            WHERE batch.id = %s
+            """,
+            (batch_id,),
+        ).fetchone()
+        if persisted_import != (
+            len(source_bytes), "Community Book Donation", "in_kind_donation", "in_kind_donation"
+        ):
+            raise RuntimeError(f"Grant Finder import did not persist correctly: {persisted_import!r}")
 
         def must_reject(statement: str, params: tuple, description: str) -> None:
             try:
@@ -177,6 +217,8 @@ def main() -> None:
             (application_id,), "future-dated receipt",
         )
         connection.execute("DELETE FROM grants.grant_applications WHERE id = %s", (application_id,))
+        connection.execute("DELETE FROM grants.grant_finder_records WHERE import_batch_id = %s", (batch_id,))
+        connection.execute("DELETE FROM grants.grant_import_batches WHERE id = %s", (batch_id,))
         connection.execute("DELETE FROM grants.opportunities WHERE opportunity_id = %s", (opportunity_id,))
 
         connection.execute(

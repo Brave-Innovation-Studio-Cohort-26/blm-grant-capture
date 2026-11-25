@@ -149,6 +149,12 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
         if normalize_quote(evidence) not in normalize_quote(source_text):
             record["evidence_text"] = None
             record["missing_fields"] = sorted(set(record["missing_fields"]) | {"evidence_text"})
+            if record["disposition"] == "Ready for review":
+                record["disposition"] = "Verify"
+                record["disposition_reason"] = (
+                    (record.get("disposition_reason") or "").strip()
+                    + " Downgraded to Verify because the supporting quote could not be verified in the uploaded source."
+                ).strip()
             warnings.append("Evidence quote was not found verbatim in the uploaded source.")
     elif evidence and not source_text:
         warnings.append("Evidence could not be checked against source text.")

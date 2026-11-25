@@ -161,6 +161,11 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
     payload["discovery_urls"] = urls
     if any(not _valid_url(str(url)) for url in urls):
         warnings.append("Every discovery URL must be an absolute HTTP or HTTPS URL.")
+    for conflict in payload.get("source_conflicts") or []:
+        if isinstance(conflict, dict) and any(
+            not _valid_url(str(url)) for url in conflict.get("source_urls") or []
+        ):
+            warnings.append("Every source-conflict URL must be an absolute HTTP or HTTPS URL.")
     for field in NULLABLE_FIELDS:
         payload.setdefault(field, None)
     for field, default in (("discovery_urls", []), ("source_conflicts", []), ("missing_fields", []), ("requirements", [])):
@@ -210,6 +215,24 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
             record["disposition_reason"] = (
                 (record.get("disposition_reason") or "").strip()
                 + " Downgraded to Verify because the uploaded spreadsheet did not provide source text for evidence verification."
+            ).strip()
+    requirement_evidence_missing = False
+    for requirement in record.get("requirements") or []:
+        quote = requirement.get("evidence_text")
+        if not quote:
+            requirement_evidence_missing = True
+            continue
+        if not source_text or normalize_quote(quote) not in normalize_quote(source_text):
+            requirement["evidence_text"] = None
+            requirement_evidence_missing = True
+            warnings.append("A requirement evidence quote could not be verified in the uploaded source.")
+    if requirement_evidence_missing:
+        record["missing_fields"] = sorted(set(record["missing_fields"]) | {"requirements_evidence"})
+        if record["disposition"] == "Ready for review":
+            record["disposition"] = "Verify"
+            record["disposition_reason"] = (
+                (record.get("disposition_reason") or "").strip()
+                + " Downgraded to Verify because requirement-level evidence is incomplete or unverified."
             ).strip()
     if record["disposition"] == "Exclude" and "evidence_text" in record["missing_fields"]:
         record["disposition"] = "Verify"

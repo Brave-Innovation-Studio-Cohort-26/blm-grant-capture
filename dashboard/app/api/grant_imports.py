@@ -194,7 +194,7 @@ def _validated(records: list[dict[str, Any]], source_text: str) -> tuple[list[di
         if record is None:
             rejected.append({"row": index, "warnings": warnings})
         else:
-            accepted.append({"record": record, "warnings": warnings})
+            accepted.append({"row": index, "record": record, "warnings": warnings})
     if not accepted and not rejected:
         raise HTTPException(422, "No grant opportunities were extracted from this file.")
     return accepted, rejected
@@ -242,7 +242,7 @@ async def preview_import(
             filename=filename, content_type=content_type, file_sha256=digest,
             source_file=data, status="preview",
             preview_records=[item["record"] for item in accepted],
-            warnings=[{"row": i + 1, "warnings": item["warnings"]} for i, item in enumerate(accepted)] + rejected,
+            warnings=[{"row": item["row"], "warnings": item["warnings"]} for item in accepted] + rejected,
             created_by=str(user["id"]),
         )
         db.add(batch)

@@ -77,10 +77,13 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
         payload["disposition"] = "Verify"
         payload["disposition_reason"] = "No disposition was supplied; human review is required."
         payload["next_action"] = "Review eligibility, timing, and official source evidence."
+        supplied_missing.append("disposition")
     if not payload.get("disposition_reason"):
         payload["disposition_reason"] = "Reason not supplied; confirm the screening rationale."
+        supplied_missing.append("disposition_reason")
     if not payload.get("next_action"):
         payload["next_action"] = "Review eligibility, timing, and official source evidence."
+        supplied_missing.append("next_action")
     if not payload.get("date_checked"):
         payload["date_checked"] = eastern_today().isoformat()
     payload["missing_fields"] = supplied_missing

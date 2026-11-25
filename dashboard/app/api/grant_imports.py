@@ -221,7 +221,15 @@ async def preview_import(
         _require_contributor(db, user)
         existing = db.scalar(select(GrantImportBatch).where(GrantImportBatch.file_sha256 == digest))
         if existing is not None:
-            raise HTTPException(409, "This exact file has already been uploaded. Open its existing import batch instead.")
+            if existing.status == "preview":
+                return {
+                    "batch_id": existing.id, "filename": existing.filename, "status": existing.status,
+                    "accepted": len(existing.preview_records), "rejected": 0,
+                    "records": [{"record": record, "warnings": []} for record in existing.preview_records],
+                    "rejected_rows": [],
+                    "message": "This file already has a saved preview. Review it and confirm to import.",
+                }
+            raise HTTPException(409, "This exact file has already been committed.")
     records, source_text = _extract_records(filename, data)
     accepted, rejected = _validated(records, source_text)
     if not accepted:

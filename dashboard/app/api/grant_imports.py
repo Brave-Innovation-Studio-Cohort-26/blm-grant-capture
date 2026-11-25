@@ -103,7 +103,8 @@ def _csv_records(data: bytes) -> list[dict[str, Any]]:
             "disposition": "Verify", "timing": "Unknown", "discovery_urls": [],
             "source_conflicts": [], "missing_fields": [], "requirements": [],
         }.items():
-            row.setdefault(key, default)
+            if not row.get(key):
+                row[key] = default
         if not row.get("title"):
             raise HTTPException(422, f"CSV row {line} has no opportunity title.")
         records.append(row)
@@ -129,7 +130,8 @@ def _xlsx_records(data: bytes) -> list[dict[str, Any]]:
             row = {k: v.isoformat() if hasattr(v, "isoformat") else str(v).strip() if v is not None else None for k, v in row.items() if k in CSV_FIELDS}
             row["title"] = row.get("title") or row.get("opportunity") or row.get("opportunity_title")
             for key, default in {"support_type":"cash_grant","program":"Organization-wide support","disposition":"Verify","timing":"Unknown","discovery_urls":[],"source_conflicts":[],"missing_fields":[],"requirements":[]}.items():
-                row.setdefault(key, default)
+                if not row.get(key):
+                    row[key] = default
             if row.get("title"):
                 records.append(row)
         workbook.close()
@@ -270,7 +272,15 @@ def commit_import(
             ))
             existing = db.scalar(select(GrantFinderRecord).where(GrantFinderRecord.identity_key == identity))
             if existing is not None:
-                # Preserve the prior canonical record and all user-entered pipeline decisions.
+                # Preserve canonical decisions while retaining every source discovery URL.
+                previous_payload = dict(existing.payload or {})
+                previous_urls = list(previous_payload.get("discovery_urls") or [])
+                previous_payload["discovery_urls"] = list(dict.fromkeys(
+                    previous_urls + list(payload.get("discovery_urls") or [])
+                ))
+                previous_batches = list(previous_payload.get("source_import_batch_ids") or [])
+                previous_payload["source_import_batch_ids"] = list(dict.fromkeys(previous_batches + [batch.id]))
+                existing.payload = previous_payload
                 imported_ids.append(existing.opportunity_id)
                 merged += 1
                 continue
@@ -310,6 +320,7 @@ def commit_import(
                 payload=payload,
             )
             db.add(record)
+            db.flush()
             imported_ids.append(opportunity.opportunity_id)
         batch.status = "committed"
         batch.committed_at = datetime.now(timezone.utc)

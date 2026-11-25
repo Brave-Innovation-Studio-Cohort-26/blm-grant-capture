@@ -83,6 +83,15 @@ class GrantFinderValidationTests(unittest.TestCase):
         self.assertIn("evidence_text", result["missing_fields"])
         self.assertTrue(any("not found verbatim" in warning for warning in warnings))
 
+    def test_exclusion_requires_verifiable_evidence(self):
+        result, warnings = validate_grant_finder_record(
+            record(disposition="Exclude", evidence_text="A rule that is not in this source."),
+            source_text="No exclusion rule is stated here.",
+        )
+        self.assertIsNotNone(result)
+        self.assertEqual(result["disposition"], "Verify")
+        self.assertTrue(any("Exclude was downgraded" in warning for warning in warnings))
+
     def test_unknown_disposition_is_not_accepted(self):
         result, warnings = validate_grant_finder_record(record(disposition="Maybe"))
         self.assertIsNone(result)

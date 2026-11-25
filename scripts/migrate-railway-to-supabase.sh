@@ -32,6 +32,14 @@ DB="${RAILWAY_PG_DB:-railway}"
 USER_NAME="${RAILWAY_PG_USER:-postgres}"
 TABLES=(grants.opportunities grants.requirements grants.documents)
 
+# Strip URI passwords from process arguments; libpq receives them via PGPASSWORD.
+safe_database_url() {
+    DATABASE_URL="$1" python3 -c 'import os; from urllib.parse import urlsplit, urlunsplit; p=urlsplit(os.environ["DATABASE_URL"]); host=f"[{p.hostname}]" if ":" in p.hostname else p.hostname; netloc=f"{p.username}@{host}"+(f":{p.port}" if p.port else ""); print(urlunsplit((p.scheme,netloc,p.path,p.query,p.fragment)))'
+}
+database_url_password() {
+    DATABASE_URL="$1" python3 -c 'import os; from urllib.parse import unquote, urlsplit; p=urlsplit(os.environ["DATABASE_URL"]); print(unquote(p.password or ""))'
+}
+
 TUNNEL_PID=""
 PORT=""
 TUNNEL_LOG="$(mktemp -t blm_tunnel.XXXXXX)"
@@ -71,7 +79,9 @@ count_rows() {  # $@ = psql connection args
 
 if [[ -z "$DUMP_FILE_OUT" ]]; then
     echo ">> checking Supabase target is reachable and empty..."
-    TARGET_BEFORE="$(count_rows "$SUPABASE_DATABASE_URL")"
+    SUPABASE_SAFE_URL="$(safe_database_url "$SUPABASE_DATABASE_URL")"
+    export PGPASSWORD="$(database_url_password "$SUPABASE_DATABASE_URL")"
+    TARGET_BEFORE="$(count_rows "$SUPABASE_SAFE_URL")"
     if grep -qv '|0$' <<<"$TARGET_BEFORE"; then
         echo "error: Supabase grants tables are not empty; refusing to load:" >&2
         echo "$TARGET_BEFORE" >&2
@@ -105,7 +115,8 @@ SOURCE=(-h 127.0.0.1 -p "$PORT" -U "$USER_NAME" -d "$DB")
 
 if [[ -n "${RAILWAY_DATABASE_URL:-}" ]]; then
     echo ">> connecting to Railway directly via RAILWAY_DATABASE_URL"
-    SOURCE=("$RAILWAY_DATABASE_URL")
+    SOURCE=("$(safe_database_url "$RAILWAY_DATABASE_URL")")
+    export PGPASSWORD="$(database_url_password "$RAILWAY_DATABASE_URL")"
 else
     open_tunnel
 fi
@@ -120,8 +131,6 @@ for t in "${TABLES[@]}"; do TABLE_ARGS+=(--table="$t"); done
 # INSERTs (not COPY): COPY FROM is rejected for roles subject to RLS.
 pg_dump "${SOURCE[@]}" --data-only --no-owner --no-privileges \
     --column-inserts --rows-per-insert=500 "${TABLE_ARGS[@]}" >"$DUMP_FILE"
-unset PGPASSWORD
-
 if [[ -n "$DUMP_FILE_OUT" ]]; then
     (umask 077; cp "$DUMP_FILE" "$DUMP_FILE_OUT")
     echo ">> dump written to $DUMP_FILE_OUT ($(wc -c <"$DUMP_FILE_OUT") bytes); not loaded."
@@ -129,6 +138,7 @@ if [[ -n "$DUMP_FILE_OUT" ]]; then
 fi
 
 echo ">> loading into Supabase in one transaction..."
+export PGPASSWORD="$(database_url_password "$SUPABASE_DATABASE_URL")"
 {
     # pg_dump sets row_security=off, which errors for a role without BYPASSRLS.
     # grants_app's RLS policy already allows these writes, so leave RLS on.
@@ -149,7 +159,7 @@ SQL
         esac
         printf "DO \\\$\\$ BEGIN IF (SELECT count(*) FROM %s) <> %s THEN RAISE EXCEPTION 'row count mismatch for %s'; END IF; END \\\$\\$;\\n" "$qualified" "$expected" "$table"
     done <<< "$SOURCE_COUNTS"
-} | psql "$SUPABASE_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 --single-transaction >/dev/null
+} | psql "$SUPABASE_SAFE_URL" -X -q -v ON_ERROR_STOP=1 --single-transaction >/dev/null
 
 echo ">> verified source and target row counts inside the import transaction"
 echo ">> done: Railway data copied to Supabase. Railway was not modified."

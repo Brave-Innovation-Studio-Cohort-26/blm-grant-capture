@@ -23,6 +23,8 @@ The raw source file is stored in `grants.grant_import_batches.source_file` (Post
 
 Scanned/image-only PDFs are not supported yet because OCR is not configured. PDF imports require selectable text. File size is limited to 10 MB and imports to 500 records. CSV/XLSX should contain a `title`, `opportunity`, or `opportunity_title` column.
 
+PDF, DOCX, and TXT content is sent to the configured extraction provider to structure opportunities. Upload only public or otherwise approved source documents; provider data handling follows the configured provider's terms and project policy. CSV and XLSX parsing is deterministic and does not call the LLM.
+
 ## CSV columns
 
 The importer recognizes the Grant Finder fields below (column names are case-insensitive; spaces and punctuation are normalized to underscores):

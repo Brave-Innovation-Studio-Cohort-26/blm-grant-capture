@@ -1,46 +1,25 @@
-"""Structured data contract for Grant Finder research and bulk uploads.
-
-Kept separate from the Gmail alert schema so directory research and uploaded
-source documents can evolve without changing scheduled email extraction.
-"""
+"""Structured data contract for Grant Finder research and bulk uploads."""
 from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, Field
 
 SupportType = Literal["cash_grant", "in_kind_donation", "sponsorship", "other"]
-ProgramType = Literal[
-    "Brave Pets",
-    "Brayden's Books",
-    "Brave Friends Adventures",
-    "Organization-wide support",
-    "Pet Center Expansion",
-]
-Disposition = Literal[
-    "Ready for review",
-    "Verify",
-    "Partner or invitation needed",
-    "Monitor",
-    "Exclude",
-]
+ProgramType = Literal["Brave Pets", "Brayden's Books", "Brave Friends Adventures", "Organization-wide support", "Pet Center Expansion"]
+Disposition = Literal["Ready for review", "Verify", "Partner or invitation needed", "Monitor", "Exclude"]
 Timing = Literal["Urgent", "Main window", "Rolling", "Monitor", "Unknown"]
-
 
 class SourceConflict(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    field: str = Field(description="Field with conflicting published values.")
-    values: list[str] = Field(description="Each conflicting value, kept verbatim where practical.")
-    source_urls: list[str] = Field(description="Official source URLs supporting each value.")
-
+    field: str
+    values: list[str]
+    source_urls: list[str]
 
 class GrantFinderRequirement(BaseModel):
     model_config = ConfigDict(extra="forbid")
     description: str
     evidence_text: str | None
 
-
 class GrantFinderOpportunity(BaseModel):
     """One funder, distinct program/donation route, and funding cycle."""
-
     model_config = ConfigDict(extra="forbid")
     title: str = Field(description="Published opportunity, program, or donation route name.")
     funder: str | None
@@ -49,8 +28,8 @@ class GrantFinderOpportunity(BaseModel):
     disposition: Disposition
     disposition_reason: str | None
     next_action: str | None
-    next_deadline: str | None = Field(description="Next actionable step deadline, ISO YYYY-MM-DD, or null.")
-    full_proposal_deadline: str | None = Field(description="Full proposal deadline, ISO YYYY-MM-DD, or null.")
+    next_deadline: str | None
+    full_proposal_deadline: str | None
     timing: Timing
     cycle: str | None
     proposed_use: str | None
@@ -78,7 +57,6 @@ class GrantFinderOpportunity(BaseModel):
     source_conflicts: list[SourceConflict]
     missing_fields: list[str]
     requirements: list[GrantFinderRequirement]
-
 
 class GrantFinderExtractionResult(BaseModel):
     model_config = ConfigDict(extra="forbid")

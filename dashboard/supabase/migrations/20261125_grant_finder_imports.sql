@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Staged bulk Grant Finder imports and source-preserving structured records.
 -- Safe additive migration: no existing opportunity, application, or audit rows are changed.
 ALTER TABLE grants.opportunities
@@ -95,3 +97,5 @@ CREATE POLICY grant_import_batches_api_read ON grants.grant_import_batches
 DROP POLICY IF EXISTS grant_finder_records_api_read ON grants.grant_finder_records;
 CREATE POLICY grant_finder_records_api_read ON grants.grant_finder_records
     FOR SELECT TO grants_api USING (true);
+
+COMMIT;

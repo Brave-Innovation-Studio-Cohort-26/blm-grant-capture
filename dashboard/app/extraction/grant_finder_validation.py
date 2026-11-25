@@ -96,7 +96,7 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
     payload["missing_fields"] = supplied_missing
     for field in ("next_deadline", "full_proposal_deadline", "event_date", "date_checked"):
         value = payload.get(field)
-        if isinstance(value, str) and value.strip().casefold() == "rolling":
+        if field in {"next_deadline", "full_proposal_deadline"} and isinstance(value, str) and value.strip().casefold() == "rolling":
             payload[field] = None
             payload["timing"] = "Rolling"
             continue

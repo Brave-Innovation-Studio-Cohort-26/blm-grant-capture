@@ -98,6 +98,20 @@ class GrantFinderValidationTests(unittest.TestCase):
         self.assertEqual(result["disposition"], "Verify")
         self.assertEqual(result["timing"], "Rolling")
 
+    def test_requirement_quotes_must_be_grounded_in_uploaded_source(self):
+        result, warnings = validate_grant_finder_record(
+            record(requirements=[{
+                "description": "Hospital partner required",
+                "evidence_text": "A hospital partner must submit the application.",
+            }]),
+            source_text="Applicants must be registered nonprofits.",
+        )
+        self.assertIsNotNone(result)
+        self.assertIsNone(result["requirements"][0]["evidence_text"])
+        self.assertIn("requirements_evidence", result["missing_fields"])
+        self.assertEqual(result["disposition"], "Verify")
+        self.assertTrue(warnings)
+
     def test_unknown_placeholders_are_normalized_to_missing_values(self):
         result, warnings = validate_grant_finder_record(
             record(

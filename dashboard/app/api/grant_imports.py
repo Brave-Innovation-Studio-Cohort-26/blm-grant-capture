@@ -15,7 +15,7 @@ from docx import Document as DocxDocument
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from openpyxl import load_workbook
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.auth import AuthenticatedUser
@@ -305,10 +305,17 @@ def commit_import(
                 "Organization-wide support": "General/Other",
             }
             dashboard_program = program_map.get(payload.get("program"), payload.get("program"))
+            title_identity = normalize_identity(title)
+            funder_condition = (
+                Opportunity.funder.is_(None)
+                if not funder
+                else func.lower(func.regexp_replace(func.trim(Opportunity.funder), r"\\s+", " ", "g"))
+                == normalize_identity(funder)
+            )
             opportunity = db.scalar(select(Opportunity).where(
-                Opportunity.title.ilike(title),
-                Opportunity.funder.is_not_distinct_from(funder),
-                Opportunity.support_type == payload.get("support_type", "cash_grant"),
+                func.lower(func.regexp_replace(func.trim(Opportunity.title), r"\\s+", " ", "g")) == title_identity,
+                funder_condition,
+                Opportunity.support_type == payload.get("support_type", "other"),
                 Opportunity.program == dashboard_program,
                 Opportunity.cycle.is_not_distinct_from(str(payload.get("cycle") or "")[:4] or None),
             ).order_by(Opportunity.opportunity_id).limit(1))
@@ -325,6 +332,15 @@ def commit_import(
                 )
                 db.add(opportunity)
                 db.flush()
+                record_audit(
+                    db, entity_type="opportunity", entity_id=opportunity.opportunity_id,
+                    action="bulk_import_create", actor=user, before=None,
+                    after={
+                        "title": opportunity.title, "funder": opportunity.funder,
+                        "support_type": opportunity.support_type, "program": opportunity.program,
+                        "cycle": opportunity.cycle, "source": opportunity.source,
+                    },
+                )
                 created += 1
             else:
                 merged += 1

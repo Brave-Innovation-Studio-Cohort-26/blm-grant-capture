@@ -74,7 +74,7 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
         "cash": "cash_grant", "grant": "cash_grant", "cash_grant": "cash_grant",
         "in_kind": "in_kind_donation", "in_kind_donation": "in_kind_donation",
         "donation": "in_kind_donation", "in_kind_gift": "in_kind_donation",
-        "sponsor": "sponsorship",
+        "sponsor": "sponsorship", "sponsorship": "sponsorship", "other": "other",
     }
     if support_value in support_aliases:
         payload["support_type"] = support_aliases[support_value]
@@ -87,6 +87,7 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
         "brayden’s books": "Brayden's Books",
         "general/other": "Organization-wide support",
         "organization wide support": "Organization-wide support",
+        "organization-wide support": "Organization-wide support",
         "pet center expansion": "Pet Center Expansion",
     }
     if program_value in program_aliases:

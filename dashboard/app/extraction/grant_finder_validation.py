@@ -157,6 +157,7 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
                 ).strip()
             warnings.append("Evidence quote was not found verbatim in the uploaded source.")
     elif evidence and not source_text:
+        record["missing_fields"] = sorted(set(record["missing_fields"]) | {"evidence_text"})
         warnings.append("Evidence could not be checked against source text.")
         if record["disposition"] == "Ready for review":
             record["disposition"] = "Verify"

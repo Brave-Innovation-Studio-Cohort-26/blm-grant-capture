@@ -69,6 +69,38 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
         if isinstance(value, str) and value.strip().casefold() in UNKNOWN_VALUES:
             payload[field] = None
     supplied_missing = list(payload.get("missing_fields") or [])
+    support_value = str(payload.get("support_type") or "").strip().casefold().replace("-", "_").replace(" ", "_")
+    support_aliases = {
+        "cash": "cash_grant", "grant": "cash_grant", "cash_grant": "cash_grant",
+        "in_kind": "in_kind_donation", "in_kind_donation": "in_kind_donation",
+        "donation": "in_kind_donation", "in_kind_gift": "in_kind_donation",
+        "sponsor": "sponsorship",
+    }
+    if support_value in support_aliases:
+        payload["support_type"] = support_aliases[support_value]
+    program_value = str(payload.get("program") or "").strip().casefold()
+    program_aliases = {
+        "brave friends": "Brave Friends Adventures",
+        "brayden’s books": "Brayden's Books",
+        "general/other": "Organization-wide support",
+        "organization wide support": "Organization-wide support",
+    }
+    if program_value in program_aliases:
+        payload["program"] = program_aliases[program_value]
+    disposition_value = str(payload.get("disposition") or "").strip().casefold().replace("_", " ")
+    disposition_aliases = {
+        "ready for review": "Ready for review",
+        "verify": "Verify",
+        "partner or invitation needed": "Partner or invitation needed",
+        "monitor": "Monitor",
+        "exclude": "Exclude",
+    }
+    if disposition_value in disposition_aliases:
+        payload["disposition"] = disposition_aliases[disposition_value]
+    timing_value = str(payload.get("timing") or "").strip().casefold()
+    timing_aliases = {"urgent": "Urgent", "main window": "Main window", "rolling": "Rolling", "monitor": "Monitor", "unknown": "Unknown"}
+    if timing_value in timing_aliases:
+        payload["timing"] = timing_aliases[timing_value]
     if not payload.get("support_type") or str(payload.get("support_type")).strip().casefold() in UNKNOWN_VALUES:
         payload["support_type"] = "other"
         supplied_missing.append("support_type")

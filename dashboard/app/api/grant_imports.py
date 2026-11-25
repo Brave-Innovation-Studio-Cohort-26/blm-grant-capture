@@ -120,13 +120,13 @@ def _xlsx_records(data: bytes) -> list[dict[str, Any]]:
         workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
         sheet = workbook.active
         rows = sheet.iter_rows(values_only=True)
-        headers = [str(value or "").strip() for value in next(rows, ())]
+        headers = [re.sub(r"[^a-z0-9]+", "_", str(value or "").strip().lower()).strip("_") for value in next(rows, ())]
         if not headers or not any(h.lower() in {"title", "opportunity", "opportunity_title"} for h in headers):
             raise HTTPException(422, "The first worksheet needs a title or opportunity column.")
         records = []
         for line, values in enumerate(rows, start=2):
             source = {headers[i]: values[i] for i in range(min(len(headers), len(values))) if headers[i]}
-            row = {re.sub(r"[^a-z0-9]+", "_", k.lower()).strip("_"): v for k, v in source.items()}
+            row = dict(source)
             row = {k: v.isoformat() if hasattr(v, "isoformat") else str(v).strip() if v is not None else None for k, v in row.items() if k in CSV_FIELDS}
             row["title"] = row.get("title") or row.get("opportunity") or row.get("opportunity_title")
             row.pop("opportunity", None)

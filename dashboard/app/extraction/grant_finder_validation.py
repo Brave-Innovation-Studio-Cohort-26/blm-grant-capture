@@ -107,7 +107,7 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
         if not record.get(field):
             missing.add(field)
     record["missing_fields"] = sorted(missing)
-    if record["disposition"] == "Ready for review" and {"official_url", "applicant_route", "eligibility_and_restrictions"} & missing:
+    if record["disposition"] == "Ready for review" and {"official_url", "applicant_route", "eligibility_and_restrictions", "evidence_text"} & missing:
         record["disposition"] = "Verify"
         record["disposition_reason"] = ((record.get("disposition_reason") or "").strip() + " Downgraded to Verify because a material eligibility or application-route fact is missing.").strip()
         warnings.append("Ready for review was downgraded to Verify because material facts are missing.")
@@ -128,7 +128,8 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
         capital_text = " ".join(str(record.get(key) or "") for key in ("proposed_use", "eligibility_and_restrictions", "permitted_use")).casefold()
         precedent = max(record.get("published_amount_max") or 0, record.get("historical_award") or 0)
         if precedent < 100000:
-            warnings.append("Pet Center Expansion requires published funding or a documented award precedent of at least $100,000.")
+            record["disposition"] = "Verify"
+            warnings.append("Pet Center Expansion requires published funding or a documented award precedent of at least $100,000; disposition set to Verify.")
         if not any(word in capital_text for word in ("capital", "trailer", "vehicle", "mobile center", "equipment")):
             record["disposition"] = "Verify"
             warnings.append("Mobile-center capital eligibility is not evidenced; disposition set to Verify.")

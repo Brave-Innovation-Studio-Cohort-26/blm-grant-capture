@@ -411,7 +411,7 @@ def commit_import(
         batch.status = "committed"
         batch.committed_at = datetime.now(timezone.utc)
         record_audit(
-            db, entity_type="grant_import_batch", entity_id=batch.id, action="commit",
+            db, entity_type="grant_import_batch", entity_id=batch.id, action="bulk_import_commit",
             actor=user, before={"status":"preview"},
             after={"status":"committed","created":created,"merged":merged,"opportunity_ids":imported_ids},
         )

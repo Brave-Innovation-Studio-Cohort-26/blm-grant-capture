@@ -83,6 +83,21 @@ class GrantFinderValidationTests(unittest.TestCase):
         self.assertIn("evidence_text", result["missing_fields"])
         self.assertTrue(any("not found verbatim" in warning for warning in warnings))
 
+    def test_common_csv_classification_aliases_are_canonicalized(self):
+        result, _ = validate_grant_finder_record(
+            record(
+                support_type="In-Kind",
+                program="Brave Friends",
+                disposition="ready_for_review",
+                timing="rolling",
+            )
+        )
+        self.assertIsNotNone(result)
+        self.assertEqual(result["support_type"], "in_kind_donation")
+        self.assertEqual(result["program"], "Brave Friends Adventures")
+        self.assertEqual(result["disposition"], "Verify")
+        self.assertEqual(result["timing"], "Rolling")
+
     def test_unknown_placeholders_are_normalized_to_missing_values(self):
         result, warnings = validate_grant_finder_record(
             record(

@@ -349,9 +349,19 @@ def commit_import(
 
 @router.get("")
 def list_imports(user: AuthenticatedUser, db: Session = Depends(get_db)) -> dict:
-    batches = db.scalars(select(GrantImportBatch).order_by(GrantImportBatch.created_at.desc()).limit(50)).all()
+    rows = db.execute(
+        select(
+            GrantImportBatch.id,
+            GrantImportBatch.filename,
+            GrantImportBatch.status,
+            GrantImportBatch.created_at,
+            GrantImportBatch.preview_records,
+        )
+        .order_by(GrantImportBatch.created_at.desc())
+        .limit(50)
+    ).all()
     return {"items": [
-        {"id": batch.id, "filename": batch.filename, "status": batch.status,
-         "created_at": batch.created_at, "record_count": len(batch.preview_records)}
-        for batch in batches
+        {"id": row.id, "filename": row.filename, "status": row.status,
+         "created_at": row.created_at, "record_count": len(row.preview_records)}
+        for row in rows
     ]}

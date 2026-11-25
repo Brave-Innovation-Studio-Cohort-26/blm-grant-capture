@@ -83,6 +83,22 @@ class GrantFinderValidationTests(unittest.TestCase):
         self.assertIn("evidence_text", result["missing_fields"])
         self.assertTrue(any("not found verbatim" in warning for warning in warnings))
 
+    def test_unknown_placeholders_are_normalized_to_missing_values(self):
+        result, warnings = validate_grant_finder_record(
+            record(
+                published_amount_min="Unknown",
+                published_amount_max="N/A",
+                next_deadline="Unknown",
+                official_url="Unknown",
+            )
+        )
+        self.assertIsNotNone(result)
+        self.assertIsNone(result["published_amount_min"])
+        self.assertIsNone(result["published_amount_max"])
+        self.assertIsNone(result["next_deadline"])
+        self.assertIsNone(result["official_url"])
+        self.assertIn("official_url", result["missing_fields"])
+
     def test_exclusion_requires_verifiable_evidence(self):
         result, warnings = validate_grant_finder_record(
             record(disposition="Exclude", evidence_text="A rule that is not in this source."),

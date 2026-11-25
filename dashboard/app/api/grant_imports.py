@@ -187,6 +187,64 @@ def _extract_records(filename: str, data: bytes) -> tuple[list[dict[str, Any]], 
     return [record.model_dump(mode="json") for record in result.opportunities], source_text
 
 
+def _merge_import_payload(
+    previous: dict[str, Any], incoming: dict[str, Any], batch_id: int
+) -> dict[str, Any]:
+    """Retain prior values and preserve new source conflicts and provenance."""
+    merged = dict(previous)
+    old_urls = list(merged.get("discovery_urls") or [])
+    merged["discovery_urls"] = list(dict.fromkeys(old_urls + list(incoming.get("discovery_urls") or [])))
+    merged["source_import_batch_ids"] = list(dict.fromkeys(
+        list(merged.get("source_import_batch_ids") or []) + [batch_id]
+    ))
+
+    conflicts = list(merged.get("source_conflicts") or [])
+    for conflict in incoming.get("source_conflicts") or []:
+        if conflict not in conflicts:
+            conflicts.append(conflict)
+
+    tracked_fields = (
+        "official_url", "evidence_text", "published_amount_min", "published_amount_max",
+        "published_quantity", "historical_award", "suggested_ask", "next_deadline",
+        "full_proposal_deadline", "applicant_route", "eligibility_and_restrictions",
+    )
+    for field in tracked_fields:
+        old_value = merged.get(field)
+        new_value = incoming.get(field)
+        if old_value is None and new_value is not None:
+            merged[field] = new_value
+        elif new_value is not None and old_value != new_value:
+            source_urls = list(dict.fromkeys(
+                ([merged.get("official_url")] if merged.get("official_url") else [])
+                + list(merged.get("discovery_urls") or [])
+                + ([incoming.get("official_url")] if incoming.get("official_url") else [])
+                + list(incoming.get("discovery_urls") or [])
+            ))
+            conflict = {
+                "field": field,
+                "values": [str(old_value), str(new_value)],
+                "source_urls": source_urls,
+            }
+            if conflict not in conflicts:
+                conflicts.append(conflict)
+    merged["source_conflicts"] = conflicts
+
+    requirements = list(merged.get("requirements") or [])
+    for requirement in incoming.get("requirements") or []:
+        if requirement not in requirements:
+            requirements.append(requirement)
+    merged["requirements"] = requirements
+
+    missing = set(merged.get("missing_fields") or []) | set(incoming.get("missing_fields") or [])
+    for field in list(missing):
+        if merged.get(field) is not None:
+            missing.discard(field)
+    merged["missing_fields"] = sorted(missing)
+    if incoming.get("date_checked"):
+        merged["date_checked"] = incoming["date_checked"]
+    return merged
+
+
 def _validated(records: list[dict[str, Any]], source_text: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     accepted, rejected = [], []
     for index, raw in enumerate(records, start=1):
@@ -289,13 +347,7 @@ def commit_import(
             if existing is not None:
                 # Preserve canonical decisions while retaining every source discovery URL.
                 previous_payload = dict(existing.payload or {})
-                previous_urls = list(previous_payload.get("discovery_urls") or [])
-                previous_payload["discovery_urls"] = list(dict.fromkeys(
-                    previous_urls + list(payload.get("discovery_urls") or [])
-                ))
-                previous_batches = list(previous_payload.get("source_import_batch_ids") or [])
-                previous_payload["source_import_batch_ids"] = list(dict.fromkeys(previous_batches + [batch.id]))
-                existing.payload = previous_payload
+                existing.payload = _merge_import_payload(previous_payload, payload, batch.id)
                 imported_ids.append(existing.opportunity_id)
                 merged += 1
                 continue

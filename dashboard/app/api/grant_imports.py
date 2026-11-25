@@ -19,7 +19,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.auth import AuthenticatedUser
-from app.core.config import get_settings
 from app.db.database import get_db, get_worker_session_factory
 from app.db.models import GrantFinderRecord, GrantImportBatch, Opportunity, UserRole
 from app.extraction.grant_finder_prompt import GRANT_FINDER_SYSTEM_INSTRUCTION, build_grant_finder_prompt
@@ -98,6 +97,8 @@ def _csv_records(data: bytes) -> list[dict[str, Any]]:
     for line, source_row in enumerate(reader, start=2):
         row = {key: (source_row.get(original) or "").strip() or None for key, original in normalized_headers.items() if key in CSV_FIELDS}
         row["title"] = row.get("title") or row.get("opportunity") or row.get("opportunity_title")
+        row.pop("opportunity", None)
+        row.pop("opportunity_title", None)
         for key, default in {
             "support_type": "cash_grant", "program": "Organization-wide support",
             "disposition": "Verify", "timing": "Unknown", "discovery_urls": [],
@@ -129,6 +130,8 @@ def _xlsx_records(data: bytes) -> list[dict[str, Any]]:
             row = {re.sub(r"[^a-z0-9]+", "_", k.lower()).strip("_"): v for k, v in source.items()}
             row = {k: v.isoformat() if hasattr(v, "isoformat") else str(v).strip() if v is not None else None for k, v in row.items() if k in CSV_FIELDS}
             row["title"] = row.get("title") or row.get("opportunity") or row.get("opportunity_title")
+            row.pop("opportunity", None)
+            row.pop("opportunity_title", None)
             for key, default in {"support_type":"cash_grant","program":"Organization-wide support","disposition":"Verify","timing":"Unknown","discovery_urls":[],"source_conflicts":[],"missing_fields":[],"requirements":[]}.items():
                 if not row.get(key):
                     row[key] = default
@@ -306,7 +309,7 @@ def commit_import(
                 opportunity = Opportunity(
                     title=title[:200], funder=funder,
                     support_type=payload.get("support_type", "cash_grant"),
-                    deadline=date.fromisoformat(payload["full_proposal_deadline"]) if payload.get("full_proposal_deadline") else None,
+                    deadline=date.fromisoformat(payload["next_deadline"] or payload["full_proposal_deadline"]) if (payload.get("next_deadline") or payload.get("full_proposal_deadline")) else None,
                     award_amount=payload.get("published_amount_max"),
                     status="needs_review", stage=0, outcome="pending", reviewed=False,
                     qualified=False, program=dashboard_program if dashboard_program in rules.PROGRAMS else "General/Other",

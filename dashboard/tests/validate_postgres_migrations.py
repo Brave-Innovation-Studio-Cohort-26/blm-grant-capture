@@ -1,0 +1,163 @@
+"""Apply the supported SQL setup sequence and verify the retry upgrade path."""
+
+from pathlib import Path
+import os
+import uuid
+
+import psycopg
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DATABASE_URL = os.environ["TEST_DATABASE_URL"]
+
+
+def apply_sql(connection: psycopg.Connection, relative_path: str) -> None:
+    sql = (ROOT / relative_path).read_text(encoding="utf-8")
+    connection.execute(sql, prepare=False)
+
+
+def main() -> None:
+    legacy_message_id = f"migration-test-{uuid.uuid4()}"
+    retry_message_id = f"migration-test-{uuid.uuid4()}"
+    with psycopg.connect(DATABASE_URL, autocommit=True) as connection:
+        apply_sql(connection, "supabase/schema.sql")
+        apply_sql(connection, "supabase/migrations/20261110_pipeline.sql")
+        apply_sql(connection, "supabase/migrations/20261111_grant_lifecycle_reporting.sql")
+        connection.execute(
+            """
+            INSERT INTO grants.ingestion_runs
+                (gmail_message_id, status, attempts)
+            VALUES (%s, 'failed', 1), (%s, 'failed', 5)
+            """,
+            (legacy_message_id, retry_message_id),
+        )
+        apply_sql(connection, "supabase/migrations/20261113_ingestion_retry_policy.sql")
+        apply_sql(connection, "supabase/migrations/20261117_audit_history.sql")
+        apply_sql(connection, "supabase/migrations/20261118_application_integrity.sql")
+        apply_sql(connection, "supabase/migrations/20261125_function_search_path.sql")
+        rows = connection.execute(
+            """
+            SELECT gmail_message_id, status, next_retry_at
+            FROM grants.ingestion_runs
+            WHERE gmail_message_id IN (%s, %s)
+            """,
+            (legacy_message_id, retry_message_id),
+        ).fetchall()
+        by_id = {row[0]: row for row in rows}
+
+        if (
+            legacy_message_id not in by_id
+            or retry_message_id not in by_id
+            or by_id[legacy_message_id][1] != "failed"
+            or by_id[legacy_message_id][2] is None
+            or by_id[retry_message_id][1] != "dead_letter"
+            or by_id[retry_message_id][2] is not None
+        ):
+            raise RuntimeError("The retry migration did not upgrade legacy states correctly.")
+
+        privileges = connection.execute(
+            """
+            SELECT
+                has_table_privilege('grants_app', 'grants.user_roles', 'SELECT'),
+                has_table_privilege('grants_app', 'grants.user_roles', 'INSERT'),
+                has_table_privilege('grants_app', 'grants.user_roles', 'UPDATE'),
+                has_table_privilege('grants_app', 'grants.user_roles', 'DELETE'),
+                has_table_privilege('grants_api', 'grants.user_roles', 'SELECT'),
+                has_table_privilege('grants_api', 'grants.user_roles', 'INSERT')
+            """
+        ).fetchone()
+        if privileges != (True, True, True, True, True, False):
+            raise RuntimeError(f"Unexpected user_roles database grants: {privileges!r}")
+        policy_count = connection.execute(
+            """
+            SELECT count(*)
+            FROM pg_policies
+            WHERE schemaname = 'grants'
+              AND tablename = 'user_roles'
+              AND policyname = 'grants_app_backend_access'
+              AND roles @> ARRAY['grants_app']::name[]
+            """
+        ).fetchone()[0]
+        if policy_count != 1:
+            raise RuntimeError("The grants_app RLS policy is missing from grants.user_roles.")
+
+        audit_privileges = connection.execute(
+            "SELECT has_table_privilege('grants_app', 'grants.audit_events', 'SELECT'), "
+            "has_table_privilege('grants_app', 'grants.audit_events', 'INSERT'), "
+            "has_table_privilege('grants_app', 'grants.audit_events', 'UPDATE'), "
+            "has_table_privilege('grants_app', 'grants.audit_events', 'DELETE'), "
+            "has_table_privilege('grants_api', 'grants.audit_events', 'SELECT'), "
+            "has_table_privilege('grants_api', 'grants.audit_events', 'INSERT')"
+        ).fetchone()
+        if audit_privileges != (True, True, False, False, True, False):
+            raise RuntimeError(f"Unexpected audit_events database grants: {audit_privileges!r}")
+        trigger_count = connection.execute(
+            "SELECT count(*) FROM pg_trigger "
+            "WHERE tgrelid = 'grants.audit_events'::regclass "
+            "AND tgname = 'audit_events_no_update' AND NOT tgisinternal"
+        ).fetchone()[0]
+        if trigger_count != 1:
+            raise RuntimeError("The append-only audit trigger is missing.")
+
+
+        trigger_names = connection.execute(
+            "SELECT tgname FROM pg_trigger "
+            "WHERE tgrelid IN ('grants.grant_applications'::regclass, 'grants.grant_receipts'::regclass) "
+            "AND NOT tgisinternal"
+        ).fetchall()
+        if {row[0] for row in trigger_names} < {"grant_applications_integrity", "grant_receipts_integrity"}:
+            raise RuntimeError("Application/receipt integrity triggers are missing.")
+
+        opportunity_id = connection.execute(
+            "INSERT INTO grants.opportunities (title) VALUES (%s) RETURNING opportunity_id",
+            (f"integrity-test-{uuid.uuid4()}",),
+        ).fetchone()[0]
+
+        def must_reject(statement: str, params: tuple, description: str) -> None:
+            try:
+                connection.execute(statement, params)
+            except psycopg.Error:
+                return
+            raise RuntimeError(f"Database accepted invalid integrity case: {description}")
+
+        must_reject(
+            "INSERT INTO grants.grant_applications (opportunity_id, application_cycle, outcome, awarded_amount) VALUES (%s, 2026, 'approved', NULL)",
+            (opportunity_id,), "approved application without award amount",
+        )
+        application_id = connection.execute(
+            "INSERT INTO grants.grant_applications (opportunity_id, application_cycle, draft_status, outcome, awarded_amount, submitted_at) VALUES (%s, 2026, 'submitted', 'approved', 100.00, CURRENT_DATE) RETURNING id",
+            (opportunity_id,),
+        ).fetchone()[0]
+        connection.execute(
+            "INSERT INTO grants.grant_receipts (application_id, amount, received_on) VALUES (%s, 60.00, CURRENT_DATE)",
+            (application_id,),
+        )
+        must_reject(
+            "INSERT INTO grants.grant_receipts (application_id, amount, received_on) VALUES (%s, 50.00, CURRENT_DATE)",
+            (application_id,), "receipts exceeding award total",
+        )
+        must_reject(
+            "UPDATE grants.grant_applications SET awarded_amount = 50.00 WHERE id = %s",
+            (application_id,), "award reduction below receipts already received",
+        )
+        must_reject(
+            "UPDATE grants.grant_applications SET outcome = 'denied', awarded_amount = NULL WHERE id = %s",
+            (application_id,), "denying an application with recorded receipts",
+        )
+        must_reject(
+            "INSERT INTO grants.grant_receipts (application_id, amount, received_on) VALUES (%s, 1.00, CURRENT_DATE + 1)",
+            (application_id,), "future-dated receipt",
+        )
+        connection.execute("DELETE FROM grants.grant_applications WHERE id = %s", (application_id,))
+        connection.execute("DELETE FROM grants.opportunities WHERE opportunity_id = %s", (opportunity_id,))
+
+        connection.execute(
+            "DELETE FROM grants.ingestion_runs WHERE gmail_message_id IN (%s, %s)",
+            (legacy_message_id, retry_message_id),
+        )
+
+    print("PostgreSQL schema and migrations applied; legacy retry states upgraded correctly.")
+
+
+if __name__ == "__main__":
+    main()

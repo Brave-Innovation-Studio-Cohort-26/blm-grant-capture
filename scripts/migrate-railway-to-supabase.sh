@@ -6,6 +6,12 @@
 #       scripts/migrate-railway-to-supabase.sh
 #
 # Use the same grants_app transaction-pooler URI you put in WORKER_DATABASE_URL.
+#
+# Alternatives:
+#   RAILWAY_DATABASE_URL=<Railway DATABASE_PUBLIC_URL>  connect directly instead
+#       of opening the Railway CLI SSH tunnel (requires temporary public networking).
+#   DUMP_FILE_OUT=<path>  only dump Railway data to <path> (mode 0600) and print
+#       source row counts; skip loading (SUPABASE_DATABASE_URL not needed).
 # Read-only on Railway: it only runs pg_dump there. On Supabase it refuses to
 # run unless the three tables are empty, and loads everything in one
 # transaction, so a failure leaves Supabase unchanged.
@@ -16,7 +22,10 @@
 
 set -euo pipefail
 
-: "${SUPABASE_DATABASE_URL:?set SUPABASE_DATABASE_URL to the grants_app pooler URI (see header)}"
+DUMP_FILE_OUT="${DUMP_FILE_OUT:-}"
+if [[ -z "$DUMP_FILE_OUT" ]]; then
+    : "${SUPABASE_DATABASE_URL:?set SUPABASE_DATABASE_URL to the grants_app pooler URI (see header)}"
+fi
 
 SERVICE="${RAILWAY_PG_SERVICE:-Postgres}"
 DB="${RAILWAY_PG_DB:-railway}"
@@ -60,14 +69,17 @@ count_rows() {  # $@ = psql connection args
         order by 1"
 }
 
-echo ">> checking Supabase target is reachable and empty..."
-TARGET_BEFORE="$(count_rows "$SUPABASE_DATABASE_URL")"
-if grep -qv '|0$' <<<"$TARGET_BEFORE"; then
-    echo "error: Supabase grants tables are not empty; refusing to load:" >&2
-    echo "$TARGET_BEFORE" >&2
-    exit 1
+if [[ -z "$DUMP_FILE_OUT" ]]; then
+    echo ">> checking Supabase target is reachable and empty..."
+    TARGET_BEFORE="$(count_rows "$SUPABASE_DATABASE_URL")"
+    if grep -qv '|0$' <<<"$TARGET_BEFORE"; then
+        echo "error: Supabase grants tables are not empty; refusing to load:" >&2
+        echo "$TARGET_BEFORE" >&2
+        exit 1
+    fi
 fi
 
+open_tunnel() {
 echo ">> opening SSH tunnel to Railway service '$SERVICE'..."
 railway connect "$SERVICE" --tunnel-only >"$TUNNEL_LOG" 2>&1 &
 TUNNEL_PID=$!
@@ -89,6 +101,14 @@ PGPASSWORD="$(railway variables --service "$SERVICE" --kv 2>/dev/null \
 [[ -n "$PGPASSWORD" ]] || { echo "error: could not read PGPASSWORD from 'railway variables'" >&2; exit 1; }
 export PGPASSWORD
 SOURCE=(-h 127.0.0.1 -p "$PORT" -U "$USER_NAME" -d "$DB")
+}
+
+if [[ -n "${RAILWAY_DATABASE_URL:-}" ]]; then
+    echo ">> connecting to Railway directly via RAILWAY_DATABASE_URL"
+    SOURCE=("$RAILWAY_DATABASE_URL")
+else
+    open_tunnel
+fi
 
 echo ">> Railway row counts:"
 SOURCE_COUNTS="$(count_rows "${SOURCE[@]}")"
@@ -101,6 +121,12 @@ for t in "${TABLES[@]}"; do TABLE_ARGS+=(--table="$t"); done
 pg_dump "${SOURCE[@]}" --data-only --no-owner --no-privileges \
     --column-inserts --rows-per-insert=500 "${TABLE_ARGS[@]}" >"$DUMP_FILE"
 unset PGPASSWORD
+
+if [[ -n "$DUMP_FILE_OUT" ]]; then
+    (umask 077; cp "$DUMP_FILE" "$DUMP_FILE_OUT")
+    echo ">> dump written to $DUMP_FILE_OUT ($(wc -c <"$DUMP_FILE_OUT") bytes); not loaded."
+    exit 0
+fi
 
 echo ">> loading into Supabase in one transaction..."
 {

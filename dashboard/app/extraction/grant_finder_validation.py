@@ -80,10 +80,14 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
         payload["support_type"] = support_aliases[support_value]
     program_value = str(payload.get("program") or "").strip().casefold()
     program_aliases = {
+        "brave pets": "Brave Pets",
         "brave friends": "Brave Friends Adventures",
+        "brave friends adventures": "Brave Friends Adventures",
+        "brayden's books": "Brayden's Books",
         "brayden’s books": "Brayden's Books",
         "general/other": "Organization-wide support",
         "organization wide support": "Organization-wide support",
+        "pet center expansion": "Pet Center Expansion",
     }
     if program_value in program_aliases:
         payload["program"] = program_aliases[program_value]

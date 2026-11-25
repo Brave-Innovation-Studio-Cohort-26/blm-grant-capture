@@ -494,6 +494,15 @@
       });
       rows.appendChild(tr);
     });
+    (payload.rejected_rows || []).forEach(function (item) {
+      var tr = document.createElement("tr");
+      ["Rejected row " + item.row, "—", "—", "Not imported", (item.warnings || []).join(" ")].forEach(function (value) {
+        var td = document.createElement("td");
+        td.textContent = value || "Unknown";
+        tr.appendChild(td);
+      });
+      rows.appendChild(tr);
+    });
     $("#grant-import-summary").textContent = payload.accepted + " ready to import · "
       + payload.rejected + " rejected rows · " + payload.filename;
     $("#grant-import-preview-results").hidden = false;

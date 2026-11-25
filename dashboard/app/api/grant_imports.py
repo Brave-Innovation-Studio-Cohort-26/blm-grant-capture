@@ -107,7 +107,7 @@ def _csv_records(data: bytes) -> list[dict[str, Any]]:
                 row[key] = default
         if not row.get("title"):
             raise HTTPException(422, f"CSV row {line} has no opportunity title.")
-        records.append(row)
+        records.append(_decode_json_fields(row))
     if not records:
         raise HTTPException(422, "CSV contains headers but no opportunity rows.")
     if len(records) > 500:
@@ -133,7 +133,7 @@ def _xlsx_records(data: bytes) -> list[dict[str, Any]]:
                 if not row.get(key):
                     row[key] = default
             if row.get("title"):
-                records.append(row)
+                records.append(_decode_json_fields(row))
         workbook.close()
         if not records:
             raise HTTPException(422, "The first worksheet contains no grant rows.")

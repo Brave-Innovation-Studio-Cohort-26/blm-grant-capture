@@ -137,7 +137,7 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
         if not record.get(field):
             missing.add(field)
     record["missing_fields"] = sorted(missing)
-    if record["disposition"] == "Ready for review" and {"official_url", "applicant_route", "eligibility_and_restrictions", "evidence_text"} & missing:
+    if record["disposition"] == "Ready for review" and {"official_url", "applicant_route", "eligibility_and_restrictions", "evidence_text", "support_type", "program"} & missing:
         record["disposition"] = "Verify"
         record["disposition_reason"] = ((record.get("disposition_reason") or "").strip() + " Downgraded to Verify because a material eligibility or application-route fact is missing.").strip()
         warnings.append("Ready for review was downgraded to Verify because material facts are missing.")
@@ -164,6 +164,13 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
                 (record.get("disposition_reason") or "").strip()
                 + " Downgraded to Verify because the uploaded spreadsheet did not provide source text for evidence verification."
             ).strip()
+    if record["disposition"] == "Exclude" and "evidence_text" in record["missing_fields"]:
+        record["disposition"] = "Verify"
+        record["disposition_reason"] = (
+            (record.get("disposition_reason") or "").strip()
+            + " Downgraded to Verify because an exclusion rule was not supported by verifiable source evidence."
+        ).strip()
+        warnings.append("Exclude was downgraded to Verify because the exclusion evidence could not be verified.")
     deadline = record.get("next_deadline")
     if deadline and record.get("timing") not in {"Rolling", "Monitor"}:
         days = (date.fromisoformat(deadline) - (as_of or eastern_today())).days

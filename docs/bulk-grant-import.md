@@ -39,6 +39,8 @@ Classification values are normalized from common spellings:
 
 Missing dispositions default to **Verify**, never Ready for review.
 
+Use the [Grant Finder CSV import template](templates/grant-finder-import-template.csv) as a header-only starting point.
+
 A minimal file:
 
 ```csv

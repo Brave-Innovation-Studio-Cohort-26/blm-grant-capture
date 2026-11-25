@@ -309,11 +309,11 @@ def commit_import(
             funder_condition = (
                 Opportunity.funder.is_(None)
                 if not funder
-                else func.lower(func.regexp_replace(func.trim(Opportunity.funder), r"\\s+", " ", "g"))
+                else func.lower(func.regexp_replace(func.trim(Opportunity.funder), r"\s+", " ", "g"))
                 == normalize_identity(funder)
             )
             opportunity = db.scalar(select(Opportunity).where(
-                func.lower(func.regexp_replace(func.trim(Opportunity.title), r"\\s+", " ", "g")) == title_identity,
+                func.lower(func.regexp_replace(func.trim(Opportunity.title), r"\s+", " ", "g")) == title_identity,
                 funder_condition,
                 Opportunity.support_type == payload.get("support_type", "other"),
                 Opportunity.program == dashboard_program,

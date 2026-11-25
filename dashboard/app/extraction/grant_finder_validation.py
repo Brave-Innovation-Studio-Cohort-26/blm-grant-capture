@@ -192,11 +192,11 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
         record["disposition"] = "Verify"
         record["disposition_reason"] = ((record.get("disposition_reason") or "").strip() + " Downgraded to Verify because a material eligibility or application-route fact is missing.").strip()
         warnings.append("Ready for review was downgraded to Verify because material facts are missing.")
+    def normalize_quote(value: str) -> str:
+        return " ".join(value.split()).casefold()
+
     evidence = record.get("evidence_text")
     if evidence and source_text:
-        def normalize_quote(value: str) -> str:
-            return " ".join(value.split()).casefold()
-
         if normalize_quote(evidence) not in normalize_quote(source_text):
             record["evidence_text"] = None
             record["missing_fields"] = sorted(set(record["missing_fields"]) | {"evidence_text"})

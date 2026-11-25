@@ -221,6 +221,11 @@ async def preview_import(
             raise HTTPException(409, "This exact file has already been uploaded. Open its existing import batch instead.")
     records, source_text = _extract_records(filename, data)
     accepted, rejected = _validated(records, source_text)
+    if not accepted:
+        detail = "; ".join(
+            f"row {item['row']}: {', '.join(item['warnings'])}" for item in rejected
+        ) or "No opportunities were extracted."
+        raise HTTPException(422, "No rows passed validation; no import batch was saved. " + detail)
     with _worker() as db:
         _require_contributor(db, user)
         batch = GrantImportBatch(

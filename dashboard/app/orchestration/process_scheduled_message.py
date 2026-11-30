@@ -194,8 +194,10 @@ def _process_batch_page(
     completed = _completed_ids(session_factory, message_ids) if message_ids else set()
     results: list[dict[str, str | int]] = []
 
+    stopped_early = False
     for message_id in message_ids:
         if len(results) >= limit or time.monotonic() >= deadline:
+            stopped_early = True
             break
         if message_id in completed or not _claim(session_factory, message_id):
             continue
@@ -206,7 +208,12 @@ def _process_batch_page(
             # per-message handler. Continue so one bad email cannot starve peers.
             results.append({"status": "failed", "message_id": message_id,
                             "error": type(error).__name__})
-    return results, response.get("nextPageToken")
+    # Gmail pages can contain more candidates than this invocation's batch
+    # budget. Keep the current page token when stopping mid-page so remaining
+    # messages are revisited on the next run; already processed IDs are skipped
+    # by the persisted IngestionRun state.
+    next_page_token = page_token if stopped_early else response.get("nextPageToken")
+    return results, next_page_token
 
 
 def run_batch() -> dict[str, str | int]:

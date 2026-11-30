@@ -46,7 +46,10 @@ Open `http://127.0.0.1:8000/`.
 | `GMAIL_SCAN_MAX_PAGES` | Optional | Maximum scan pages; default 10 |
 | `GMAIL_BATCH_SIZE` | Optional | Maximum messages per worker invocation; default 5, maximum 20 |
 | `GMAIL_BATCH_TIME_BUDGET_SECONDS` | Optional | Stop starting additional messages after this many seconds; default 240, maximum 270 |
-| `LLM_PROVIDER` | Optional | `gemini` or `ollama`; default `gemini` |
+| `LLM_PROVIDER` | Optional | `claude`, `gemini`, or `ollama`; default `claude` |
+| `ANTHROPIC_API_KEY` | Claude extraction | Anthropic API key |
+| `ANTHROPIC_MODEL` | Optional | Default `claude-opus-5-5` |
+| `ANTHROPIC_EFFORT` | Optional | `low`/`medium`/`high`/`xhigh`/`max`; default `high` |
 | `GEMINI_API_KEY` | Gemini extraction | Gemini API key |
 | `GEMINI_MODEL` | Optional | Default `gemini-2.5-flash` |
 | `OLLAMA_URL` | Ollama extraction | Ollama base URL |

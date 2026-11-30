@@ -28,9 +28,13 @@ class Settings(BaseSettings):
     gmail_batch_size: int = Field(default=5, ge=1, le=20)
     gmail_batch_time_budget_seconds: int = Field(default=240, ge=30, le=270)
 
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-opus-5-5"
+    anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
+
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.5-flash"
-    llm_provider: Literal["gemini", "ollama"] = "gemini"
+    llm_provider: Literal["claude", "gemini", "ollama"] = "claude"
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.1:8b"
     ollama_context: int = 32768

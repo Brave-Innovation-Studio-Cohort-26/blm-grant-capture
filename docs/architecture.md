@@ -7,7 +7,7 @@ flowchart LR
     Gmail[Gmail label] --> Ingestion[Gmail ingestion]
     Ingestion --> Storage[Supabase object storage]
     Ingestion --> Extract[PDF and text extraction]
-    Extract --> LLM[Gemini or Ollama]
+    Extract --> LLM[Claude, Gemini or Ollama]
     LLM --> Validate[Schema and lifecycle validation]
     Validate --> PostgreSQL[(Supabase PostgreSQL)]
     PostgreSQL --> API[FastAPI API]

@@ -10,7 +10,7 @@ This guide summarizes controls visible in the repository. It is not a security c
 - Supabase Auth credentials establish an HTTP-only session. Production cookies must use HTTPS and `AUTH_COOKIE_SECURE=true`.
 - Database URLs, Gmail OAuth refresh credentials, LLM API keys, cron secret, and storage S3 credentials are server-side secrets. Never put them in browser code or commit them.
 - `SUPABASE_ANON_KEY` is a public/anon key used for Supabase Auth; it is not a substitute for database or service-role credentials.
-- Opportunity content and extracted document text are processed by the configured Gemini or Ollama provider. Do not put sensitive data into a provider workflow unless approved by the organization.
+- Opportunity content and extracted document text are processed by the configured LLM provider (Claude via the Anthropic API by default, or Gemini/Ollama). Do not put sensitive data into a provider workflow unless approved by the organization.
 - Treat grant notices, email content, requirements, and application details as organizational data. Share only through approved channels.
 
 ## Database access roles

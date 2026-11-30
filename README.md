@@ -7,7 +7,7 @@ This repository contains a grant opportunity capture and review system built aro
 - Monitors a Gmail label for new grant-related messages
 - Downloads and stores message attachments
 - Extracts text from PDFs and other documents
-- Uses Gemini or Ollama to normalize grant opportunity details
+- Uses Claude (default), Gemini, or Ollama to normalize grant opportunity details
 - Stores opportunities, application records, and ingestion runs in a relational database
 - Powers a web dashboard for reviewing opportunities and pipeline activity
 - Opens the Opportunities list filtered to the selected lifecycle stage when a user clicks an hourglass stage
@@ -66,7 +66,7 @@ Once the email and attachments are stored, the system builds a merged source con
 - extracted attachment text
 - PDF and document content extracted with PyMuPDF/text extraction utilities
 
-The extraction layer then sends that combined source text to the configured AI provider (Gemini by default, or Ollama). The LLM extracts fields such as:
+The extraction layer then sends that combined source text to the configured AI provider (Claude by default; Gemini or Ollama as alternatives). The LLM extracts fields such as:
 
 - title and funder
 - deadline and funding amount
@@ -148,7 +148,7 @@ The schema lives under `dashboard/supabase` and the ORM models live under `dashb
 - FastAPI
 - SQLAlchemy + PostgreSQL / Supabase
 - Google APIs for Gmail integration
-- Gemini or Ollama for extraction
+- Claude (Anthropic API) for extraction, with Gemini or Ollama as alternatives
 - PyMuPDF and document parsing utilities
 - Static HTML/JavaScript frontend
 
@@ -231,7 +231,7 @@ CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 GMAIL_CLIENT_ID=your_gmail_client_id
 GMAIL_CLIENT_SECRET=your_gmail_client_secret
 GMAIL_REFRESH_TOKEN=your_gmail_refresh_token
-GEMINI_API_KEY=your_gemini_api_key
+ANTHROPIC_API_KEY=your_anthropic_api_key
 ```
 
 The settings framework also supports optional values for the selected LLM provider, Supabase storage, and other operational configuration.

@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api import applications, auth, cron, health, ingestion, opportunities, pipeline, reports
+from app.api import applications, auth, cron, grant_imports, health, ingestion, opportunities, pipeline, reports
 from app.core.config import Settings, get_settings
 from app.core.security import SecurityHeadersMiddleware
 
@@ -39,6 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(opportunities.router, prefix="/api")
     app.include_router(pipeline.router, prefix="/api")
     app.include_router(ingestion.router, prefix="/api")
+    app.include_router(grant_imports.router, prefix="/api")
     app.include_router(applications.router, prefix="/api")
     app.include_router(reports.router, prefix="/api")
     app.mount("/", StaticFiles(directory=PUBLIC_DIR, html=True), name="public")

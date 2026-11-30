@@ -95,6 +95,34 @@
       <p class="disclosure"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-info"/></svg><span>Grant opportunities and ingestion status are loaded from the connected Supabase project. Confirm extracted details against source documents.</span></p>
     </section>
 
+    <section class="card card-pad grant-import-panel" id="grant-import-section" aria-labelledby="grant-import-title">
+      <div class="card-head">
+        <p class="ts-overline">BULK DATA INTAKE</p>
+        <h2 class="ts-title-lg" id="grant-import-title">Import grant opportunities</h2>
+        <p class="ts-small">Upload a CSV or spreadsheet to load grant rows, or upload a PDF, Word document, or text file to extract opportunities. Review the preview before committing anything to Supabase.</p>
+      </div>
+      <form id="grant-import-form" class="grant-import-form">
+        <label for="grant-import-file">Choose a source file</label>
+        <input id="grant-import-file" name="upload" type="file" accept=".csv,.pdf,.docx,.xlsx,.txt" required>
+        <p class="ts-micro muted">CSV, PDF, DOCX, XLSX or TXT · maximum 10 MB · CSV/XLSX should include a title or opportunity column</p>
+        <button class="btn btn-primary" id="grant-import-preview" type="submit">Upload and preview</button>
+      </form>
+      <output class="api-list-state" id="grant-import-state" aria-live="polite">Sign in with a contributor account to import grant records.</output>
+      <div id="grant-import-preview-results" hidden>
+        <p class="ts-small" id="grant-import-summary"></p>
+        <div class="table-scroll">
+          <table class="ingestion-table" aria-label="Grant import preview">
+            <thead><tr><th scope="col">Opportunity</th><th scope="col">Funder</th><th scope="col">Support</th><th scope="col">Disposition</th><th scope="col">Warnings</th></tr></thead>
+            <tbody id="grant-import-preview-rows"></tbody>
+          </table>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn btn-primary" id="grant-import-commit" type="button" disabled>Confirm and save to Supabase</button>
+          <span class="ts-micro muted">Only records in this preview will be committed.</span>
+        </div>
+      </div>
+    </section>
+
     <!-- Grant pipeline: the hourglass leads the main page -->
     <section id="pipeline" hidden aria-labelledby="pipeline-title" style="margin-bottom:var(--gap-section)"></section>
 

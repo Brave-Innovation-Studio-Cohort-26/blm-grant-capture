@@ -112,3 +112,31 @@ class ManualRetryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BatchPaginationTests(unittest.TestCase):
+    def test_stopping_mid_page_keeps_current_page_for_next_invocation(self):
+        request = Mock()
+        request.execute.return_value = {
+            "messages": [{"id": "one"}, {"id": "two"}],
+            "nextPageToken": "page-two",
+        }
+        messages_api = Mock()
+        messages_api.list.return_value = request
+
+        with (
+            patch.object(process_scheduled_message, "_completed_ids", return_value=set()),
+            patch.object(process_scheduled_message, "_claim", return_value=True),
+            patch.object(
+                process_scheduled_message,
+                "_process_claimed_message",
+                return_value={"status": "processed", "message_id": "one", "opportunities": 1},
+            ),
+            patch.object(process_scheduled_message.time, "monotonic", side_effect=[1.0, 1.0]),
+        ):
+            results, next_page = process_scheduled_message._process_batch_page(
+                Mock(), messages_api, Mock(), "page-one", "grant-intake", 1, 10.0
+            )
+
+        self.assertEqual([row["message_id"] for row in results], ["one"])
+        self.assertEqual(next_page, "page-one")

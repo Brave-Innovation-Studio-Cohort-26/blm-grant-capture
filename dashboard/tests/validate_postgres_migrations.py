@@ -35,6 +35,7 @@ def main() -> None:
         apply_sql(connection, "supabase/migrations/20261117_audit_history.sql")
         apply_sql(connection, "supabase/migrations/20261118_application_integrity.sql")
         apply_sql(connection, "supabase/migrations/20261125_function_search_path.sql")
+        apply_sql(connection, "supabase/migrations/20261125_grant_finder_imports.sql")
         rows = connection.execute(
             """
             SELECT gmail_message_id, status, next_retry_at
@@ -100,6 +101,33 @@ def main() -> None:
             raise RuntimeError("The append-only audit trigger is missing.")
 
 
+        import_privileges = connection.execute(
+            "SELECT has_table_privilege('grants_app', 'grants.grant_import_batches', 'SELECT'), "
+            "has_table_privilege('grants_app', 'grants.grant_import_batches', 'INSERT'), "
+            "has_table_privilege('grants_app', 'grants.grant_finder_records', 'UPDATE'), "
+            "has_column_privilege('grants_api', 'grants.grant_import_batches', 'filename', 'SELECT'), "
+            "has_column_privilege('grants_api', 'grants.grant_import_batches', 'source_file', 'SELECT'), "
+            "has_table_privilege('grants_api', 'grants.grant_finder_records', 'SELECT')"
+        ).fetchone()
+        if import_privileges != (True, True, True, True, False, True):
+            raise RuntimeError(f"Unexpected Grant Finder import table privileges: {import_privileges!r}")
+        audit_import_checks = connection.execute(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+            "WHERE conrelid = 'grants.audit_events'::regclass "
+            "AND conname IN ('audit_events_entity_type_check', 'audit_events_action_check')"
+        ).fetchall()
+        audit_definitions = " ".join(row[0] for row in audit_import_checks)
+        if "grant_import_batch" not in audit_definitions or "bulk_import_commit" not in audit_definitions:
+            raise RuntimeError("The audit schema does not permit Grant Finder import events.")
+
+        support_type = connection.execute(
+            "SELECT column_default FROM information_schema.columns "
+            "WHERE table_schema = 'grants' AND table_name = 'opportunities' "
+            "AND column_name = 'support_type'"
+        ).fetchone()
+        if support_type is None or "cash_grant" not in support_type[0]:
+            raise RuntimeError("The opportunity support_type migration is missing or has no safe default.")
+
         trigger_names = connection.execute(
             "SELECT tgname FROM pg_trigger "
             "WHERE tgrelid IN ('grants.grant_applications'::regclass, 'grants.grant_receipts'::regclass) "
@@ -109,9 +137,49 @@ def main() -> None:
             raise RuntimeError("Application/receipt integrity triggers are missing.")
 
         opportunity_id = connection.execute(
-            "INSERT INTO grants.opportunities (title) VALUES (%s) RETURNING opportunity_id",
-            (f"integrity-test-{uuid.uuid4()}",),
+            "INSERT INTO grants.opportunities (title, support_type) VALUES (%s, %s) RETURNING opportunity_id",
+            (f"integrity-test-{uuid.uuid4()}", "in_kind_donation"),
         ).fetchone()[0]
+        source_bytes = b"title,funder\\nCommunity Book Donation,Example Foundation\\n"
+        import_hash = str(uuid.uuid4())
+        batch_id = connection.execute(
+            """
+            INSERT INTO grants.grant_import_batches
+                (filename, content_type, file_sha256, source_file, preview_records, warnings, created_by)
+            VALUES (%s, %s, %s, %s, %s::jsonb, %s::jsonb, %s)
+            RETURNING id
+            """,
+            (
+                "test-grants.csv", "text/csv", import_hash, source_bytes,
+                '[{"title":"Community Book Donation"}]', "[]", str(uuid.uuid4()),
+            ),
+        ).fetchone()[0]
+        connection.execute(
+            """
+            INSERT INTO grants.grant_finder_records
+                (import_batch_id, opportunity_id, identity_key, payload)
+            VALUES (%s, %s, %s, %s::jsonb)
+            """,
+            (
+                batch_id, opportunity_id, f"migration-test-{uuid.uuid4()}",
+                '{"title":"Community Book Donation","support_type":"in_kind_donation"}',
+            ),
+        )
+        persisted_import = connection.execute(
+            """
+            SELECT octet_length(batch.source_file), batch.preview_records -> 0 ->> 'title',
+                   record.payload ->> 'support_type', opportunity.support_type
+            FROM grants.grant_import_batches AS batch
+            JOIN grants.grant_finder_records AS record ON record.import_batch_id = batch.id
+            JOIN grants.opportunities AS opportunity ON opportunity.opportunity_id = record.opportunity_id
+            WHERE batch.id = %s
+            """,
+            (batch_id,),
+        ).fetchone()
+        if persisted_import != (
+            len(source_bytes), "Community Book Donation", "in_kind_donation", "in_kind_donation"
+        ):
+            raise RuntimeError(f"Grant Finder import did not persist correctly: {persisted_import!r}")
 
         def must_reject(statement: str, params: tuple, description: str) -> None:
             try:
@@ -149,6 +217,8 @@ def main() -> None:
             (application_id,), "future-dated receipt",
         )
         connection.execute("DELETE FROM grants.grant_applications WHERE id = %s", (application_id,))
+        connection.execute("DELETE FROM grants.grant_finder_records WHERE import_batch_id = %s", (batch_id,))
+        connection.execute("DELETE FROM grants.grant_import_batches WHERE id = %s", (batch_id,))
         connection.execute("DELETE FROM grants.opportunities WHERE opportunity_id = %s", (opportunity_id,))
 
         connection.execute(

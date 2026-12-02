@@ -43,7 +43,11 @@ Before demo sign-off, the Supabase project owner should provide sanitized eviden
 - Auth rate limits and abuse controls for password login and token refresh.
 - Redirect URL allow-list and email-confirmation policy appropriate to the organization.
 
-The repository has automated unit coverage for cookie flags, token refresh behavior, missing/expired sessions, and application/pipeline role helpers. The new role-matrix test covers Viewer, Contributor, Grant Writer, Admin, missing role, and unknown role for application writes and pipeline operations. It does not replace live tests with real Supabase users.
+The API's logout route clears both HttpOnly session cookies even when the access token has expired or Supabase Auth is temporarily unavailable. A valid access token is sent to Supabase's logout endpoint for provider-side revocation when possible; clearing browser cookies alone does not prove that a copied token has been revoked.
+
+Role assignment is Admin-only. The API prevents an administrator from demoting their own account and refuses to demote or remove the last remaining administrator. Material role changes are recorded in the audit log with the acting administrator, target user, and old/new roles. The database lock serializes concurrent administrator demotions. These safeguards apply to changes made through this API; administrators with direct database-owner access can still bypass application controls and must be governed separately.
+
+The repository has automated unit coverage for cookie flags, token refresh behavior, missing/expired sessions, and application/pipeline role helpers. S1-T6 adds regression coverage for last-admin protection, self-demotion, role-change audit records, and no-op assignments. This does not replace live tests with real Supabase users.
 
 ## Content Security Policy
 

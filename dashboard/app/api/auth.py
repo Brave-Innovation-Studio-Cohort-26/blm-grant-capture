@@ -260,16 +260,29 @@ def current_user(user: AuthenticatedUser) -> AuthUserResponse:
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(
-    response: Response,
-    request: Request,
-    _: AuthenticatedUser,
-) -> None:
-    access_token = getattr(request.state, "access_token", None)
+def logout(response: Response, request: Request) -> None:
+    """Revoke a presented session when possible and always clear local cookies.
+
+    Logout remains available after a session expires, so a stale browser session
+    can be cleared without first passing the authentication dependency.
+    """
+    access_token = request.cookies.get(ACCESS_COOKIE)
     if access_token:
         try:
             _auth_request("logout", access_token=access_token)
         except AuthRejected:
-            log.warning("Supabase Auth rejected the session during logout.")
-    response.delete_cookie(ACCESS_COOKIE, path=COOKIE_PATH, httponly=True)
-    response.delete_cookie(REFRESH_COOKIE, path=COOKIE_PATH, httponly=True)
+            # The provider may already have expired/revoked this session. Local
+            # cookie cleanup must still succeed.
+            log.info("Supabase Auth session was already invalid during logout.")
+        except HTTPException:
+            # Do not keep credentials in the browser just because the provider
+            # is temporarily unavailable. The client can retry sign-in later.
+            log.warning("Supabase Auth was unavailable while clearing a session.")
+    settings = get_settings()
+    secure = settings.auth_cookie_secure
+    response.delete_cookie(
+        ACCESS_COOKIE, path=COOKIE_PATH, httponly=True, secure=secure, samesite="strict"
+    )
+    response.delete_cookie(
+        REFRESH_COOKIE, path=COOKIE_PATH, httponly=True, secure=secure, samesite="strict"
+    )

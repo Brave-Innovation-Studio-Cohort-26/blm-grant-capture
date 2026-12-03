@@ -450,20 +450,58 @@ def list_roles(user: AuthenticatedUser, db: Session = Depends(get_db)) -> dict:
 
 @router.post("/roles")
 def set_role(body: RoleRequest, user: AuthenticatedUser) -> dict:
+    """Change one user's application role, preserving at least one administrator."""
     with _worker() as db:
         _require_admin(db, user)
-        if str(body.user_id) == str(uuid.UUID(user["id"])) and body.role != "admin":
-            raise HTTPException(422, {"code": "invalid", "message": "Admins cannot remove their own access.", "fields": ["role"]})
-        row = db.get(UserRole, body.user_id)
+        actor_id = uuid.UUID(user["id"])
+        target_id = body.user_id
+        if target_id == actor_id and body.role != "admin":
+            raise HTTPException(
+                422,
+                {"code": "invalid", "message": "Admins cannot remove their own access.", "fields": ["role"]},
+            )
+
+        # Lock the current admin set before a demotion/deletion. Concurrent admin
+        # changes then serialize, so two administrators cannot remove each other
+        # and leave the workspace without an administrator.
+        row = db.get(UserRole, target_id)
+        previous_role = row.role if row is not None else None
+        if previous_role == "admin" and body.role != "admin":
+            admins = db.scalars(
+                select(UserRole).where(UserRole.role == "admin").with_for_update()
+            ).all()
+            if len(admins) <= 1:
+                raise HTTPException(
+                    409,
+                    {
+                        "code": "last_admin",
+                        "message": "The workspace must retain at least one administrator.",
+                        "fields": ["role"],
+                    },
+                )
+
+        if previous_role == body.role:
+            return {"user_id": str(target_id), "role": body.role, "changed": False}
+
         if body.role is None:
             if row is not None:
                 db.delete(row)
         elif row is None:
-            db.add(UserRole(user_id=body.user_id, role=body.role))
+            db.add(UserRole(user_id=target_id, role=body.role))
         else:
             row.role = body.role
+
+        record_audit(
+            db,
+            entity_type="user_role",
+            entity_id=target_id,
+            action="role_change",
+            actor=user,
+            before={"user_id": str(target_id), "role": previous_role},
+            after={"user_id": str(target_id), "role": body.role},
+        )
         db.commit()
-        return {"user_id": str(body.user_id), "role": body.role}
+        return {"user_id": str(target_id), "role": body.role, "changed": True}
 
 
 @router.post("/imports/legacy-backup")

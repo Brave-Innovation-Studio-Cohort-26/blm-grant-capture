@@ -1,6 +1,6 @@
 SQLAlchemy>=2.0,<3.0
 psycopg[binary]>=3.2,<4.0
-fastapi>=0.115,<1.0
+fastapi>=0.115,<0.142
 uvicorn>=0.30,<1.0
 pydantic>=2.7,<3.0
 pydantic-settings>=2.3,<3.0

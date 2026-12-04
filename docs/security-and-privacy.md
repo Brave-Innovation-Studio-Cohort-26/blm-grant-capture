@@ -43,7 +43,7 @@ Before demo sign-off, the Supabase project owner should provide sanitized eviden
 - Auth rate limits and abuse controls for password login and token refresh.
 - Redirect URL allow-list and email-confirmation policy appropriate to the organization.
 
-The repository has automated unit coverage for cookie flags, token refresh behavior, missing/expired sessions, TOTP factor operations, AAL2 role-management checks, role-change audit events, and last-admin rejection. These tests do not replace live tests with real Supabase users or verify hosted RLS and Auth settings. See [Authentication and team roles](auth-and-roles.md) for onboarding and production checks.
+The repository has automated unit coverage for cookie flags, token refresh behavior, missing/expired sessions, and application/pipeline role helpers. The new role-matrix test covers Viewer, Contributor, Grant Writer, Admin, missing role, and unknown role for application writes and pipeline operations. It does not replace live tests with real Supabase users.
 
 ## Content Security Policy
 

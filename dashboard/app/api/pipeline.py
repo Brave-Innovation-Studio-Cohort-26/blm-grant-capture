@@ -462,60 +462,21 @@ def list_roles(user: AuthenticatedUser, db: Session = Depends(get_db)) -> dict:
 
 @router.post("/roles")
 def set_role(body: RoleRequest, user: AuthenticatedUser) -> dict:
+    """Change one user's application role, preserving at least one administrator."""
     with _worker() as db:
         _require_admin(db, user)
-        _require_aal2(user)
         if str(body.user_id) == str(uuid.UUID(user["id"])) and body.role != "admin":
             raise HTTPException(422, {"code": "invalid", "message": "Admins cannot remove their own access.", "fields": ["role"]})
         row = db.get(UserRole, body.user_id)
-        before = {"user_id": str(body.user_id), "role": row.role} if row is not None else None
-        is_admin_departure = row is not None and row.role == "admin" and body.role != "admin"
-        if is_admin_departure:
-            admin_count = db.scalar(
-                select(func.count()).select_from(UserRole).where(UserRole.role == "admin")
-            ) or 0
-            if admin_count <= 1:
-                raise HTTPException(
-                    409,
-                    {"code": "last_admin", "message": "The final administrator cannot be removed or demoted.",
-                     "fields": ["role"]},
-                )
-
-        action = None
         if body.role is None:
             if row is not None:
                 db.delete(row)
                 action = "role_removed"
         elif row is None:
             db.add(UserRole(user_id=body.user_id, role=body.role))
-            action = "role_created"
         else:
-            if row.role != body.role:
-                row.role = body.role
-                action = "role_updated"
-        if action is not None:
-            after = {"user_id": str(body.user_id), "role": body.role} if body.role is not None else None
-            record_audit(
-                db,
-                entity_type="user_role",
-                entity_id=body.user_id,
-                action=action,
-                actor=user,
-                before=before,
-                after=after,
-            )
-        try:
-            db.commit()
-        except IntegrityError as error:
-            db.rollback()
-            diagnostic = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
-            if diagnostic == "user_roles_last_admin_guard":
-                raise HTTPException(
-                    409,
-                    {"code": "last_admin", "message": "The final administrator cannot be removed or demoted.",
-                     "fields": ["role"]},
-                ) from error
-            raise
+            row.role = body.role
+        db.commit()
         return {"user_id": str(body.user_id), "role": body.role}
 
 

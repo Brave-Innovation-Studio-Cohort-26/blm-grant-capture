@@ -15,6 +15,7 @@ from starlette.requests import Request
 from sqlalchemy.dialects import postgresql
 
 from app.api import applications, auth, opportunities, pipeline as pipeline_api
+from app.db.models import AuditEvent
 from app.opportunities import repository
 from app.pipeline import csv_export, rules
 
@@ -90,9 +91,22 @@ class PipelineAuthorizationTests(unittest.TestCase):
         with self.assertRaises(rules.GateError):
             rules.plan_transition({"stage": 2, "outcome": "lost"}, 3, {}, "admin")
 
-    def _invoke_role_update(self, actor_id: uuid.UUID, role: str | None, target_id: uuid.UUID):
+    def _invoke_role_update(
+        self,
+        actor_id: uuid.UUID,
+        role: str | None,
+        target_id: uuid.UUID,
+        *,
+        aal: str = "aal2",
+        new_role: str | None = "viewer",
+        current_role: str | None = None,
+    ):
         db = Mock()
-        db.get.return_value = None
+        db.get.return_value = (
+            SimpleNamespace(role=current_role, user_id=target_id)
+            if current_role is not None
+            else None
+        )
 
         @contextmanager
         def worker():
@@ -103,19 +117,108 @@ class PipelineAuthorizationTests(unittest.TestCase):
             patch.object(pipeline_api, "_role", return_value=role),
         ):
             result = pipeline_api.set_role(
-                pipeline_api.RoleRequest(user_id=target_id, role="viewer"),
-                {"id": str(actor_id)},
+                pipeline_api.RoleRequest(user_id=target_id, role=new_role),
+                {"id": str(actor_id), "aal": aal},
             )
         return result, db
 
     def test_only_admin_can_manage_user_roles(self):
+        for role in ("viewer", "contributor", "grant_writer", None, "unknown"):
+            with self.subTest(role=role), self.assertRaises(HTTPException) as raised:
+                self._invoke_role_update(
+                    uuid.UUID("11111111-1111-4111-8111-111111111111"),
+                    role,
+                    uuid.UUID("22222222-2222-4222-8222-222222222222"),
+                    aal="aal2",
+                )
+            self.assertEqual(raised.exception.status_code, 403)
+
+    def test_admin_requires_aal2_to_manage_roles(self):
+        admin_id = uuid.UUID("11111111-1111-4111-8111-111111111111")
         with self.assertRaises(HTTPException) as raised:
             self._invoke_role_update(
-                uuid.UUID("11111111-1111-4111-8111-111111111111"),
-                "viewer",
+                admin_id,
+                "admin",
                 uuid.UUID("22222222-2222-4222-8222-222222222222"),
+                aal="aal1",
             )
         self.assertEqual(raised.exception.status_code, 403)
+        self.assertEqual(raised.exception.detail["code"], "mfa_required")
+
+    def test_role_listing_requires_aal2_and_succeeds_after_verification(self):
+        admin_id = uuid.UUID("11111111-1111-4111-8111-111111111111")
+        db = Mock()
+        db.scalars.return_value.all.return_value = []
+        with patch.object(pipeline_api, "_role", return_value="admin"):
+            with self.assertRaises(HTTPException) as raised:
+                pipeline_api.list_roles({"id": str(admin_id), "aal": "aal1"}, db)
+            self.assertEqual(raised.exception.status_code, 403)
+            self.assertEqual(
+                pipeline_api.list_roles({"id": str(admin_id), "aal": "aal2"}, db),
+                {"items": []},
+            )
+
+    def test_aal2_admin_role_change_is_audited(self):
+        _, db = self._invoke_role_update(
+            uuid.UUID("11111111-1111-4111-8111-111111111111"),
+            "admin",
+            uuid.UUID("22222222-2222-4222-8222-222222222222"),
+        )
+        self.assertEqual(db.commit.call_count, 1)
+        audit_event = next(
+            event for (event,), _ in db.add.call_args_list
+            if isinstance(event, AuditEvent)
+        )
+        self.assertEqual(audit_event.entity_type, "user_role")
+        self.assertEqual(audit_event.action, "role_created")
+        self.assertEqual(audit_event.after_state["role"], "viewer")
+
+    def test_role_update_and_removal_are_audited(self):
+        actor_id = uuid.UUID("11111111-1111-4111-8111-111111111111")
+        target_id = uuid.UUID("22222222-2222-4222-8222-222222222222")
+        for new_role, action in (("grant_writer", "role_updated"), (None, "role_removed")):
+            with self.subTest(action=action):
+                _, db = self._invoke_role_update(
+                    actor_id,
+                    "admin",
+                    target_id,
+                    new_role=new_role,
+                    current_role="contributor",
+                )
+                audit_event = next(
+                    event for (event,), _ in db.add.call_args_list
+                    if isinstance(event, AuditEvent)
+                )
+                self.assertEqual(audit_event.action, action)
+                self.assertEqual(audit_event.before_state["role"], "contributor")
+                if new_role is None:
+                    self.assertIsNone(audit_event.after_state)
+                else:
+                    self.assertEqual(audit_event.after_state["role"], new_role)
+
+    def test_final_admin_cannot_be_demoted(self):
+        admin_id = uuid.UUID("11111111-1111-4111-8111-111111111111")
+        target_id = uuid.UUID("22222222-2222-4222-8222-222222222222")
+        db = Mock()
+        db.get.return_value = SimpleNamespace(role="admin", user_id=target_id)
+        db.scalar.return_value = 1
+
+        @contextmanager
+        def worker():
+            yield db
+
+        with (
+            patch.object(pipeline_api, "_worker", worker),
+            patch.object(pipeline_api, "_role", return_value="admin"),
+            self.assertRaises(HTTPException) as raised,
+        ):
+            pipeline_api.set_role(
+                pipeline_api.RoleRequest(user_id=target_id, role="viewer"),
+                {"id": str(admin_id), "aal": "aal2"},
+            )
+        self.assertEqual(raised.exception.status_code, 409)
+        self.assertEqual(raised.exception.detail["code"], "last_admin")
+        db.commit.assert_not_called()
 
     def test_admin_cannot_remove_own_access(self):
         admin_id = uuid.UUID("11111111-1111-4111-8111-111111111111")
@@ -132,7 +235,7 @@ class PipelineAuthorizationTests(unittest.TestCase):
         ):
             pipeline_api.set_role(
                 pipeline_api.RoleRequest(user_id=admin_id, role="viewer"),
-                {"id": str(admin_id)},
+                {"id": str(admin_id), "aal": "aal2"},
             )
         self.assertEqual(raised.exception.status_code, 422)
         db.commit.assert_not_called()

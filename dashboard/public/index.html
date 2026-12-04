@@ -216,6 +216,30 @@
           <button class="btn btn-outline" id="api-next" type="button">Next</button>
         </div>
       </div>
+      <section class="card card-pad" id="api-mfa-panel" aria-labelledby="api-mfa-title" hidden>
+        <div class="card-head">
+          <h3 class="ts-title" id="api-mfa-title">Authenticator security</h3>
+          <p class="ts-small" id="api-mfa-message"></p>
+        </div>
+        <div id="api-mfa-enrollment" hidden>
+          <img id="api-mfa-qr" alt="Authenticator enrollment QR code" width="180" height="180">
+          <p class="ts-small">If you cannot scan the QR code, enter this setup key in your authenticator app:</p>
+          <p><code id="api-mfa-secret"></code></p>
+        </div>
+        <form id="api-mfa-verify" hidden>
+          <label id="api-mfa-factor-wrap" for="api-mfa-factor">Authenticator
+            <select id="api-mfa-factor" name="factor_id"></select>
+          </label>
+          <label for="api-mfa-code">6-digit authenticator code</label>
+          <input id="api-mfa-code" name="code" type="text" inputmode="numeric"
+            autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+          <button class="btn btn-primary" type="submit">Verify code</button>
+        </form>
+        <button class="btn btn-outline" id="api-mfa-enroll" type="button" hidden>
+          Set up an authenticator
+        </button>
+        <output class="api-list-state" id="api-mfa-feedback" aria-live="polite"></output>
+      </section>
     </section>
 
     <section class="card card-pad lifecycle-section" id="applications-section" aria-labelledby="applications-title">

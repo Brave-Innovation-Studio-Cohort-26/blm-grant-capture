@@ -36,6 +36,7 @@ def main() -> None:
         apply_sql(connection, "supabase/migrations/20261118_application_integrity.sql")
         apply_sql(connection, "supabase/migrations/20261125_function_search_path.sql")
         apply_sql(connection, "supabase/migrations/20261125_grant_finder_imports.sql")
+        apply_sql(connection, "supabase/migrations/20261130_auth_role_hardening.sql")
         rows = connection.execute(
             """
             SELECT gmail_message_id, status, next_retry_at
@@ -81,6 +82,54 @@ def main() -> None:
         ).fetchone()[0]
         if policy_count != 1:
             raise RuntimeError("The grants_app RLS policy is missing from grants.user_roles.")
+        rls_enabled = connection.execute(
+            "SELECT relrowsecurity FROM pg_class WHERE oid = 'grants.user_roles'::regclass"
+        ).fetchone()[0]
+        role_policy_count = connection.execute(
+            "SELECT count(*) FROM pg_policies "
+            "WHERE schemaname = 'grants' AND tablename = 'user_roles'"
+        ).fetchone()[0]
+        if not rls_enabled or role_policy_count != 2:
+            raise RuntimeError("The hardened grants.user_roles RLS policies are missing.")
+        last_admin_trigger = connection.execute(
+            "SELECT count(*) FROM pg_trigger "
+            "WHERE tgrelid = 'grants.user_roles'::regclass "
+            "AND tgname = 'user_roles_last_admin_guard' AND NOT tgisinternal"
+        ).fetchone()[0]
+        guard_definition = connection.execute(
+            "SELECT pg_get_functiondef('grants.prevent_last_admin_removal()'::regprocedure)"
+        ).fetchone()[0]
+        if last_admin_trigger != 1 or "pg_advisory_xact_lock" not in guard_definition:
+            raise RuntimeError("The serialized last-administrator guard is missing.")
+        admin_count = connection.execute(
+            "SELECT count(*) FROM grants.user_roles WHERE role = 'admin'"
+        ).fetchone()[0]
+        if admin_count == 0:
+            class _RollbackRoleProbe(Exception):
+                pass
+
+            probe_id = uuid.uuid4()
+            try:
+                with connection.transaction():
+                    connection.execute(
+                        "INSERT INTO grants.user_roles (user_id, role) VALUES (%s, 'admin')",
+                        (probe_id,),
+                    )
+                    for statement in (
+                        "DELETE FROM grants.user_roles WHERE user_id = %s",
+                        "UPDATE grants.user_roles SET role = 'viewer' WHERE user_id = %s",
+                    ):
+                        try:
+                            with connection.transaction():
+                                connection.execute(statement, (probe_id,))
+                        except psycopg.errors.CheckViolation as error:
+                            if error.diag.constraint_name != "user_roles_last_admin_guard":
+                                raise
+                        else:
+                            raise RuntimeError("The database allowed removal of the final Admin.")
+                    raise _RollbackRoleProbe
+            except _RollbackRoleProbe:
+                pass
 
         audit_privileges = connection.execute(
             "SELECT has_table_privilege('grants_app', 'grants.audit_events', 'SELECT'), "

@@ -1,6 +1,6 @@
 # Security and access-control verification
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (repository configuration checked; no live deployment verification) | Audience: security reviewers and service administrators | Owner: security/service owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-11-30 | Applicable revision: current source (no live deployment verification) | Audience: security reviewers and service administrators | Owner: security/service owner (individual/contact to be designated).
 
 Audit target: `ez-v2-review` (original code-review baseline `dc25b3cf348db846945ab8d618d30ae0dbf489fe`; documentation/configuration reconciliation checked against `851b648`).
 This is a code/configuration review, not a penetration test or hosted-provider certification.
@@ -42,16 +42,16 @@ To verify a deployment, inspect both the dashboard and API response headers (for
 
 ## Additional authentication and role verification
 
-- Password login is proxied to Supabase Auth over HTTPS; this repository does not implement a local login rate limiter, MFA policy, password-strength policy, or breached-password checks. Verify these in the managed Supabase Auth project.
+- Password login, token validation, refresh, and TOTP factor operations are proxied to Supabase Auth over HTTPS. The app derives AAL from the Supabase-validated session token and requires `aal2` for role-listing and role-changing actions. Local login rate limiting, password-strength policy, and breached-password checks remain provider/deployment responsibilities.
 - Application and pipeline write helpers have explicit regression coverage for Viewer, Contributor, Grant Writer, Admin, missing-role, and unknown-role cases in `dashboard/tests/test_access_control_matrix.py`. This is unit evidence only; live role testing remains required.
-- The retry endpoint has separate admin-only regression coverage. Hosted Supabase role grants, RLS, storage policies, MFA and rate limits are not inspectable from repository code.
+- The retry endpoint has separate admin-only regression coverage. Role changes are append-only audit events; the database migration also reasserts role-table RLS/grants and prevents removal or demotion of the last Admin. Hosted Supabase role grants, RLS, storage policies, MFA policy, and rate limits are not inspectable from repository code.
 
 ## Findings and follow-up
 
 1. **High — source branch protection needs rechecking.** The original GitHub branch query reported `protected: false`, protection disabled, and no required status checks for `ez-v2-review`; this branch setting was not rechecked against the hosting service on 2026-11-17. Repository admin should verify current settings and, if still unprotected, enable PR-only changes, require the Tests workflow, require at least one approval (if team size permits), dismiss stale approvals, and restrict force-push/deletion.
 2. **Medium — hosted Supabase RLS not verified.** Application-level role checks and separate DB credentials are visible in code, but live table grants/RLS policies and storage bucket policies require Supabase project access and must be inspected in the hosted environment.
 3. **Medium — deployment secrets/config not verified.** Confirm production `AUTH_COOKIE_SECURE=true`, strong `CRON_SECRET`, exact `CORS_ORIGINS`, least-privilege API/worker DB credentials, and no service-role key in browser variables.
-4. **Medium — MFA and login rate limiting are provider controls.** Confirm Supabase Auth MFA policy, password policy, breached-password protection where available, and abuse/rate limits for login.
+4. **Medium — hosted Auth policy remains unverified.** Confirm Supabase Auth MFA assurance policy, password policy, breached-password protection where available, and abuse/rate limits for login. The repository implements the TOTP flow and AAL2 check but cannot verify that production accounts are enrolled or the deployed Supabase project has the intended policy.
 5. **Medium — audit events are incomplete for material opportunity edits.** Existing task `13573490134` already tracks this; do not duplicate it here.
 6. **Medium — deployed CSP and response-header precedence unverified.** CSP exists in Vercel config but is not emitted by FastAPI middleware. Verify the deployed CSP, its compatibility, duplicate/overridden headers, and the effective Referrer-Policy before sign-off. Revisit inline asset policy if the frontend changes.
 
@@ -68,9 +68,10 @@ This matrix is derived from current API checks, not a Foundation-approved policy
 
 ## Acceptance still required
 
-- CI passes the new response-header regression tests and the existing full suite.
+- CI passes the AAL2, role-audit, last-admin, response-header regression tests, and the existing full suite.
 - Admin enables branch protection and records the settings.
 - Supabase owner supplies sanitized evidence of RLS/table grants and private storage policies.
 - Deployment owner confirms production environment settings without sharing secret values.
 - Manual verification exercises Viewer, Contributor, Grant Writer and Admin accounts against every write endpoint.
+- Manual staging verification enrolls a TOTP factor, proves AAL1 role management is denied, proves AAL2 role management succeeds, and tests concurrent final-admin demotion/removal attempts.
 - Deployment owner inspects dashboard and API headers, including the CSP and conflicting Referrer-Policy values, and records browser-console compatibility results.

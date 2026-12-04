@@ -224,6 +224,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .api-signin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
 .api-signin label { color: var(--color-ink); font-size: 11px; }
 .api-signin input { width: min(340px, 100%); min-height: 38px; border: 1px solid var(--color-line); border-radius: var(--radius-control); padding: 8px 10px; background: var(--color-surface); color: var(--color-ink); }
+#api-mfa-panel { margin-top: 16px; }
+#api-mfa-panel form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+#api-mfa-panel label { display: flex; flex-direction: column; gap: 6px; color: var(--color-ink); font-size: 11px; }
+#api-mfa-panel input, #api-mfa-panel select { min-height: 38px; border: 1px solid var(--color-line); border-radius: var(--radius-control); padding: 8px 10px; background: var(--color-surface); color: var(--color-ink); }
+#api-mfa-enrollment img { display: block; margin: 0 auto; border: 1px solid var(--color-line); border-radius: var(--radius-control); }
+#api-mfa-feedback { padding: 0; }
+#api-mfa-feedback:empty { display: none; }
 .ingestion-panel { overflow: hidden; }
 .ingestion-table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 11px; }
 .ingestion-table th, .ingestion-table td { padding: 12px 10px; border-bottom: 1px solid var(--color-line); text-align: left; vertical-align: top; }

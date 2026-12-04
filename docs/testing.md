@@ -1,6 +1,6 @@
 # Testing
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; CI result depends on workflow run) | Audience: developers and QA/CI maintainers | Owner: QA/CI owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-11-30 | Applicable revision: current source (CI result depends on workflow run) | Audience: developers and QA/CI maintainers | Owner: QA/CI owner (individual/contact to be designated).
 
 ## Frontend behavior
 
@@ -22,7 +22,7 @@ npx playwright install chromium
 npm run test:ui
 ```
 
-The Playwright suite checks seven mobile, tablet, and desktop widths, skip navigation, table header scopes, and serious or critical axe-core violations.
+The Playwright suite checks seven mobile, tablet, and desktop widths, skip navigation, table header scopes, serious or critical axe-core violations, and the TOTP enrollment/step-up flow.
 
 ## Backend tests
 
@@ -35,7 +35,7 @@ python -m compileall -q dashboard/app dashboard/tests
 
 ## PostgreSQL integration tests
 
-Set a disposable database URL:
+Set a disposable database URL. The migration validator also checks role-table grants/RLS and the serialized last-Admin guard:
 
 ```bash
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/grants_test

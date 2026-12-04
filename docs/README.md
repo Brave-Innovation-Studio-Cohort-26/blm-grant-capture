@@ -1,6 +1,6 @@
 # Documentation index
 
-> **Document control** — Last verified: 2026-11-25 | Applicable revision: `feat/grant-finder-prompt-contract` | Audience: all readers | Owner: documentation maintainer (individual/contact to be designated).
+> **Document control** — Last verified: 2026-11-30 | Applicable revision: current source | Audience: all readers | Owner: documentation maintainer (individual/contact to be designated).
 
 ## Keeping these guides current
 
@@ -38,6 +38,7 @@ Every guide in `docs/` should identify its last verification date, applicable so
 
 - [Deployment runbook](deployment.md)
 - [Operations runbook](operations.md)
+- [Authentication and team roles](auth-and-roles.md)
 - [Security and privacy](security-and-privacy.md)
 - [Security and access-control review](security-access-control-review.md)
 

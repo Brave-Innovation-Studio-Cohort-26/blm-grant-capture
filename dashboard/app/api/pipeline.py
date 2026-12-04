@@ -15,6 +15,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.auth import AuthenticatedUser
@@ -172,6 +173,7 @@ def _apply(db: Session, opp: Opportunity, updates: dict, user: dict, from_stage:
 def me(user: AuthenticatedUser, db: Session = Depends(get_db)) -> dict:
     role = rules.effective_role(_role(db, user))
     return {"id": user["id"], "email": user.get("email"), "role": role,
+            "aal": user["aal"],
             "permissions": {"write": rules.has_role(role, "contributor"),
                             "review": rules.has_role(role, "grant_writer"),
                             "admin": rules.has_role(role, "admin")}}
@@ -441,9 +443,19 @@ def _require_admin(db: Session, user: dict) -> None:
         raise HTTPException(403, {"code": "forbidden", "message": "Only an admin can do this.", "fields": []})
 
 
+def _require_aal2(user: dict) -> None:
+    if user.get("aal") != "aal2":
+        raise HTTPException(
+            403,
+            {"code": "mfa_required", "message": "Complete multi-factor authentication to manage roles.",
+             "fields": []},
+        )
+
+
 @router.get("/roles")
 def list_roles(user: AuthenticatedUser, db: Session = Depends(get_db)) -> dict:
     _require_admin(db, user)
+    _require_aal2(user)
     rows = db.scalars(select(UserRole).order_by(UserRole.role, UserRole.user_id)).all()
     return {"items": [{"user_id": str(r.user_id), "role": r.role} for r in rows]}
 
@@ -452,17 +464,58 @@ def list_roles(user: AuthenticatedUser, db: Session = Depends(get_db)) -> dict:
 def set_role(body: RoleRequest, user: AuthenticatedUser) -> dict:
     with _worker() as db:
         _require_admin(db, user)
+        _require_aal2(user)
         if str(body.user_id) == str(uuid.UUID(user["id"])) and body.role != "admin":
             raise HTTPException(422, {"code": "invalid", "message": "Admins cannot remove their own access.", "fields": ["role"]})
         row = db.get(UserRole, body.user_id)
+        before = {"user_id": str(body.user_id), "role": row.role} if row is not None else None
+        is_admin_departure = row is not None and row.role == "admin" and body.role != "admin"
+        if is_admin_departure:
+            admin_count = db.scalar(
+                select(func.count()).select_from(UserRole).where(UserRole.role == "admin")
+            ) or 0
+            if admin_count <= 1:
+                raise HTTPException(
+                    409,
+                    {"code": "last_admin", "message": "The final administrator cannot be removed or demoted.",
+                     "fields": ["role"]},
+                )
+
+        action = None
         if body.role is None:
             if row is not None:
                 db.delete(row)
+                action = "role_removed"
         elif row is None:
             db.add(UserRole(user_id=body.user_id, role=body.role))
+            action = "role_created"
         else:
-            row.role = body.role
-        db.commit()
+            if row.role != body.role:
+                row.role = body.role
+                action = "role_updated"
+        if action is not None:
+            after = {"user_id": str(body.user_id), "role": body.role} if body.role is not None else None
+            record_audit(
+                db,
+                entity_type="user_role",
+                entity_id=body.user_id,
+                action=action,
+                actor=user,
+                before=before,
+                after=after,
+            )
+        try:
+            db.commit()
+        except IntegrityError as error:
+            db.rollback()
+            diagnostic = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+            if diagnostic == "user_roles_last_admin_guard":
+                raise HTTPException(
+                    409,
+                    {"code": "last_admin", "message": "The final administrator cannot be removed or demoted.",
+                     "fields": ["role"]},
+                ) from error
+            raise
         return {"user_id": str(body.user_id), "role": body.role}
 
 
@@ -528,7 +581,7 @@ def opportunity_events(opportunity_id: int, _: AuthenticatedUser, db: Session = 
 @router.get("/audit-events")
 def list_audit_events(
     _: AuthenticatedUser,
-    entity_type: Literal["opportunity", "application", "receipt"] | None = None,
+    entity_type: Literal["opportunity", "application", "receipt", "user_role"] | None = None,
     entity_id: str | None = Query(default=None, max_length=80),
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),

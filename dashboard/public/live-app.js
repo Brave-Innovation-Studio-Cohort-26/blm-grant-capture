@@ -15,6 +15,8 @@
   var apiLoading = false;
   var apiError = "";
   var wasAuthenticated = false;
+  var mfaStatus = null;
+  var mfaEnrollmentFactorId = "";
   var ingestionRuns = [];
   var ingestionSummary = null;
   var ingestionRunsError = "Sign in to view recent ingestion activity.";
@@ -164,6 +166,12 @@
 
   function setLoginRequired(message) {
     wasAuthenticated = false;
+    mfaStatus = null;
+    mfaEnrollmentFactorId = "";
+    $("#api-mfa-panel").hidden = true;
+    $("#api-mfa-qr").removeAttribute("src");
+    $("#api-mfa-secret").textContent = "";
+    $("#api-mfa-code").value = "";
     apiError = message || "Sign in with your organization account to view live grant data.";
     apiTotal = 0;
     ingestionRuns = [];
@@ -171,6 +179,82 @@
     ingestionRunsError = "Sign in to view ingestion history.";
     $("#api-signout").hidden = true;
     renderIngestionRuns();
+  }
+
+  function renderMfaPanel() {
+    var panel = $("#api-mfa-panel");
+    var enrollment = $("#api-mfa-enrollment");
+    var form = $("#api-mfa-verify");
+    var factorWrap = $("#api-mfa-factor-wrap");
+    var enrollButton = $("#api-mfa-enroll");
+    var feedback = $("#api-mfa-feedback");
+    var factors = mfaStatus ? mfaStatus.factors || [] : [];
+    var verifiedFactors = factors.filter(function (factor) { return factor.status === "verified"; });
+
+    if (!mfaStatus || mfaStatus.aal === "aal2") {
+      panel.hidden = true;
+      return;
+    }
+
+    panel.hidden = false;
+    $("#api-signout").hidden = false;
+    feedback.textContent = "";
+    enrollment.hidden = !mfaEnrollmentFactorId;
+    form.hidden = !mfaEnrollmentFactorId && !verifiedFactors.length;
+    factorWrap.hidden = Boolean(mfaEnrollmentFactorId);
+    enrollButton.hidden = Boolean(mfaEnrollmentFactorId || verifiedFactors.length);
+
+    if (mfaEnrollmentFactorId) {
+      $("#api-mfa-message").textContent = "Scan the QR code, then verify a code to finish setting up your authenticator.";
+    } else if (verifiedFactors.length) {
+      $("#api-mfa-message").textContent = "Enter a code from your authenticator to continue.";
+      var select = $("#api-mfa-factor");
+      select.replaceChildren();
+      verifiedFactors.forEach(function (factor) {
+        var option = document.createElement("option");
+        option.value = factor.id;
+        option.textContent = factor.friendly_name;
+        select.append(option);
+      });
+    } else {
+      $("#api-mfa-message").textContent = "Set up an authenticator to protect account and role administration.";
+    }
+  }
+
+  async function ensureMfaStatus() {
+    if (!mfaStatus) {
+      var response = await fetch(apiBase + "/auth/mfa", {
+        credentials: "include",
+        headers: { Accept: "application/json" }
+      });
+      if (response.status === 401) {
+        setLoginRequired();
+        return false;
+      }
+      if (!response.ok) throw new Error("Could not check authenticator status (HTTP " + response.status + ").");
+      mfaStatus = await response.json();
+      if (!Array.isArray(mfaStatus.factors)
+        || (mfaStatus.aal !== "aal1" && mfaStatus.aal !== "aal2")) {
+        mfaStatus = null;
+        throw new Error("The authenticator status response was invalid.");
+      }
+    }
+    renderMfaPanel();
+    return !(mfaStatus.aal === "aal1"
+      && mfaStatus.factors.some(function (factor) { return factor.status === "verified"; }));
+  }
+
+  async function responseError(response, fallback) {
+    try {
+      var payload = await response.json();
+      if (payload && typeof payload.detail === "string") return payload.detail;
+      if (payload && payload.detail && typeof payload.detail.message === "string") {
+        return payload.detail.message;
+      }
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    return fallback + " (HTTP " + response.status + ").";
   }
 
   function renderOpportunities() {
@@ -204,6 +288,11 @@
         void signIn(form.get("email"), form.get("password"));
       });
       $("#api-retry").addEventListener("click", function () { void loadOpportunities(); });
+      return;
+    }
+    if (mfaStatus && mfaStatus.aal === "aal1"
+      && mfaStatus.factors.some(function (factor) { return factor.status === "verified"; })) {
+      state.textContent = "Verify your authenticator code to continue.";
       return;
     }
     if (!opportunities.length) {
@@ -284,6 +373,13 @@
     var stage = stageFilter.value;
     if (stage !== "") params.set("stage", stage);
     try {
+      if (!await ensureMfaStatus()) {
+        opportunities = [];
+        apiTotal = 0;
+        $("#api-list-state").hidden = false;
+        $("#api-list-state").textContent = "Verify your authenticator code to continue.";
+        return;
+      }
       var response = await fetch(apiBase + "/opportunities?" + params, {
         credentials: "include",
         headers: { Accept: "application/json" }
@@ -334,6 +430,8 @@
       if (response.status === 401) throw new Error("Email or password is incorrect.");
       if (!response.ok) throw new Error("Sign-in failed (HTTP " + response.status + ").");
       await response.json();
+      mfaStatus = null;
+      mfaEnrollmentFactorId = "";
       apiOffset = 0;
       apiError = "";
       await loadOpportunities();
@@ -450,6 +548,67 @@
     window.dispatchEvent(new CustomEvent("grant-signed-out"));
     setLoginRequired(logoutError || "You have signed out.");
     renderOpportunities();
+  });
+
+  $("#api-mfa-enroll").addEventListener("click", async function () {
+    var feedback = $("#api-mfa-feedback");
+    feedback.textContent = "";
+    try {
+      var response = await fetch(apiBase + "/auth/mfa/enroll", {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ friendly_name: "Grant Capture authenticator" })
+      });
+      if (!response.ok) throw new Error(await responseError(response, "Could not start authenticator setup"));
+      var enrollment = await response.json();
+      if (typeof enrollment.factor_id !== "string"
+        || typeof enrollment.qr_code !== "string"
+        || !enrollment.qr_code.startsWith("data:image/svg+xml")
+        || typeof enrollment.secret !== "string") {
+        throw new Error("The authenticator setup response was invalid.");
+      }
+      mfaEnrollmentFactorId = enrollment.factor_id;
+      $("#api-mfa-qr").src = enrollment.qr_code;
+      $("#api-mfa-secret").textContent = enrollment.secret;
+      $("#api-mfa-code").value = "";
+      renderMfaPanel();
+      $("#api-mfa-code").focus();
+    } catch (error) {
+      feedback.textContent = error instanceof TypeError
+        ? "Could not reach the authenticator service."
+        : error.message;
+    }
+  });
+
+  $("#api-mfa-verify").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var feedback = $("#api-mfa-feedback");
+    var factorId = mfaEnrollmentFactorId || $("#api-mfa-factor").value;
+    var code = $("#api-mfa-code").value.trim();
+    feedback.textContent = "";
+    if (!factorId || !/^[0-9]{6}$/.test(code)) {
+      feedback.textContent = "Choose an authenticator and enter its 6-digit code.";
+      return;
+    }
+    try {
+      var response = await fetch(apiBase + "/auth/mfa/verify", {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ factor_id: factorId, code: code })
+      });
+      if (!response.ok) throw new Error(await responseError(response, "The authenticator code could not be verified"));
+      mfaStatus = null;
+      mfaEnrollmentFactorId = "";
+      $("#api-mfa-code").value = "";
+      apiOffset = 0;
+      await loadOpportunities();
+    } catch (error) {
+      feedback.textContent = error instanceof TypeError
+        ? "Could not reach the authenticator service."
+        : error.message;
+    }
   });
 
   document.querySelectorAll(".detail-close").forEach(function (button) {

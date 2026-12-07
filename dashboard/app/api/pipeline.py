@@ -462,22 +462,63 @@ def list_roles(user: AuthenticatedUser, db: Session = Depends(get_db)) -> dict:
 
 @router.post("/roles")
 def set_role(body: RoleRequest, user: AuthenticatedUser) -> dict:
-    """Change one user's application role, preserving at least one administrator."""
+    """Change one user's role with MFA, audit, and last-admin safeguards."""
     with _worker() as db:
         _require_admin(db, user)
+        _require_aal2(user)
         if str(body.user_id) == str(uuid.UUID(user["id"])) and body.role != "admin":
             raise HTTPException(422, {"code": "invalid", "message": "Admins cannot remove their own access.", "fields": ["role"]})
+
         row = db.get(UserRole, body.user_id)
+        before = {"role": row.role} if row is not None else None
+        if row is not None and row.role == "admin" and body.role != "admin":
+            admin_count = db.scalar(
+                select(func.count()).select_from(UserRole).where(UserRole.role == "admin")
+            )
+            if admin_count <= 1:
+                raise HTTPException(
+                    409,
+                    {"code": "last_admin", "message": "At least one administrator must remain.", "fields": ["role"]},
+                )
+
+        changed = False
         if body.role is None:
             if row is not None:
                 db.delete(row)
                 action = "role_removed"
+                changed = True
         elif row is None:
-            db.add(UserRole(user_id=body.user_id, role=body.role))
-        else:
+            row = UserRole(user_id=body.user_id, role=body.role)
+            db.add(row)
+            action = "role_created"
+            changed = True
+        elif row.role != body.role:
             row.role = body.role
-        db.commit()
-        return {"user_id": str(body.user_id), "role": body.role}
+            action = "role_updated"
+            changed = True
+
+        if changed:
+            record_audit(
+                db,
+                entity_type="user_role",
+                entity_id=body.user_id,
+                action=action,
+                actor=user,
+                before=before,
+                after={"role": body.role} if body.role is not None else None,
+            )
+            try:
+                db.commit()
+            except IntegrityError as error:
+                db.rollback()
+                constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+                if constraint == "user_roles_last_admin_guard":
+                    raise HTTPException(
+                        409,
+                        {"code": "last_admin", "message": "At least one administrator must remain.", "fields": ["role"]},
+                    ) from error
+                raise
+        return {"user_id": str(body.user_id), "role": body.role, "changed": changed}
 
 
 @router.post("/imports/legacy-backup")

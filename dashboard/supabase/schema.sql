@@ -72,13 +72,17 @@ CREATE TABLE IF NOT EXISTS grants.documents (
 CREATE TABLE IF NOT EXISTS grants.ingestion_runs (
     gmail_message_id    text PRIMARY KEY,
     status              text NOT NULL
-                            CHECK (status IN ('pending', 'processing', 'failed', 'processed')),
+                            CHECK (status IN
+                                   ('pending', 'processing', 'failed', 'dead_letter', 'processed')),
     attempts            integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
     started_at          timestamptz,
+    next_retry_at       timestamptz,
     processed_at        timestamptz,
     opportunity_count   integer,
     last_error          text
 );
+CREATE INDEX IF NOT EXISTS ingestion_runs_retry_idx
+    ON grants.ingestion_runs (status, next_retry_at, started_at);
 
 DO $$
 BEGIN

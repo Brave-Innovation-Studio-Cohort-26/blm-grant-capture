@@ -12,6 +12,7 @@
 <script src="api-config.js"></script>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-heart-handshake" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path><path d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66"></path><path d="m18 15-2-2"></path><path d="m15 18-2-2"></path></symbol>
 <symbol id="i-layout-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></symbol>
@@ -70,7 +71,7 @@
     </div>
   </nav>
 
-  <main class="workspace">
+  <main class="workspace" id="main-content" tabindex="-1">
     <!-- Overview -->
     <section class="stack-lg" id="overview" aria-labelledby="page-title">
       <div class="utility-bar">
@@ -94,6 +95,34 @@
       <p class="disclosure"><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-info"/></svg><span>Grant opportunities and ingestion status are loaded from the connected Supabase project. Confirm extracted details against source documents.</span></p>
     </section>
 
+    <section class="card card-pad grant-import-panel" id="grant-import-section" aria-labelledby="grant-import-title">
+      <div class="card-head">
+        <p class="ts-overline">BULK DATA INTAKE</p>
+        <h2 class="ts-title-lg" id="grant-import-title">Import grant opportunities</h2>
+        <p class="ts-small">Upload a CSV or spreadsheet to load grant rows, or upload a PDF, Word document, or text file to extract opportunities. Review the preview before committing anything to Supabase.</p>
+      </div>
+      <form id="grant-import-form" class="grant-import-form">
+        <label for="grant-import-file">Choose a source file</label>
+        <input id="grant-import-file" name="upload" type="file" accept=".csv,.pdf,.docx,.xlsx,.txt" required>
+        <p class="ts-micro muted">CSV, PDF, DOCX, XLSX or TXT · maximum 10 MB · CSV/XLSX should include a title or opportunity column</p>
+        <button class="btn btn-primary" id="grant-import-preview" type="submit">Upload and preview</button>
+      </form>
+      <output class="api-list-state" id="grant-import-state" aria-live="polite">Sign in with a contributor account to import grant records.</output>
+      <div id="grant-import-preview-results" hidden>
+        <p class="ts-small" id="grant-import-summary"></p>
+        <div class="table-scroll">
+          <table class="ingestion-table" aria-label="Grant import preview">
+            <thead><tr><th scope="col">Opportunity</th><th scope="col">Funder</th><th scope="col">Support</th><th scope="col">Disposition</th><th scope="col">Warnings</th></tr></thead>
+            <tbody id="grant-import-preview-rows"></tbody>
+          </table>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn btn-primary" id="grant-import-commit" type="button" disabled>Confirm and save to Supabase</button>
+          <span class="ts-micro muted">Only records in this preview will be committed.</span>
+        </div>
+      </div>
+    </section>
+
     <!-- Grant pipeline: the hourglass leads the main page -->
     <section id="pipeline" hidden aria-labelledby="pipeline-title" style="margin-bottom:var(--gap-section)"></section>
 
@@ -102,6 +131,13 @@
         <p class="ts-overline">PIPELINE OPERATIONS</p>
         <h2 class="ts-title-lg" id="ingestion-title">Ingestion activity</h2>
         <p class="ts-small">Recent scheduled worker runs and message outcomes.</p>
+      </div>
+      <div class="ingestion-metrics" id="ingestion-metrics" aria-label="Ingestion run totals">
+        <div><span>Pending</span><strong id="ingestion-pending">—</strong></div>
+        <div><span>Processing</span><strong id="ingestion-processing">—</strong></div>
+        <div><span>Failed</span><strong id="ingestion-failed">—</strong></div>
+        <div><span>Dead letter</span><strong id="ingestion-dead-letter">—</strong></div>
+        <div class="ingestion-last-success"><span>Last successful run</span><strong id="ingestion-last-success">Not recorded</strong></div>
       </div>
       <div class="table-scroll">
         <table class="ingestion-table">
@@ -136,6 +172,20 @@
         </div>
         <div class="opps-controls">
           <label class="search-control"><span class="sr-only">Search opportunities</span><input id="opportunity-search" type="search" placeholder="Search grants" autocomplete="off"></label>
+          <label class="api-filter">Pipeline stage
+            <select id="api-stage-filter">
+              <option value="">All stages</option>
+              <option value="0">New Suspects</option>
+              <option value="1">Prospects</option>
+              <option value="2">Qualified</option>
+              <option value="3">LOI and/or Application</option>
+              <option value="4">Final Presentation</option>
+              <option value="5">Award Notification</option>
+              <option value="6">Grant Setup</option>
+              <option value="7">Grant Activation</option>
+              <option value="8">Stewardship &amp; Reporting</option>
+            </select>
+          </label>
           <label class="api-filter" id="api-status-filter-wrap">Status
             <select id="api-status-filter">
               <option value="">All statuses</option>
@@ -159,13 +209,37 @@
           </thead>
           <tbody id="opps-rows"></tbody>
         </table>
-        <div class="api-list-state" id="api-list-state" role="status" aria-live="polite" hidden></div>
+        <output class="api-list-state" id="api-list-state" aria-live="polite" hidden></output>
         <div class="api-pagination" id="api-pagination" hidden>
           <button class="btn btn-outline" id="api-prev" type="button">Previous</button>
           <span id="api-page-label"></span>
           <button class="btn btn-outline" id="api-next" type="button">Next</button>
         </div>
       </div>
+      <section class="card card-pad" id="api-mfa-panel" aria-labelledby="api-mfa-title" hidden>
+        <div class="card-head">
+          <h3 class="ts-title" id="api-mfa-title">Authenticator security</h3>
+          <p class="ts-small" id="api-mfa-message"></p>
+        </div>
+        <div id="api-mfa-enrollment" hidden>
+          <img id="api-mfa-qr" alt="Authenticator enrollment QR code" width="180" height="180">
+          <p class="ts-small">If you cannot scan the QR code, enter this setup key in your authenticator app:</p>
+          <p><code id="api-mfa-secret"></code></p>
+        </div>
+        <form id="api-mfa-verify" hidden>
+          <label id="api-mfa-factor-wrap" for="api-mfa-factor">Authenticator
+            <select id="api-mfa-factor" name="factor_id"></select>
+          </label>
+          <label for="api-mfa-code">6-digit authenticator code</label>
+          <input id="api-mfa-code" name="code" type="text" inputmode="numeric"
+            autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+          <button class="btn btn-primary" type="submit">Verify code</button>
+        </form>
+        <button class="btn btn-outline" id="api-mfa-enroll" type="button" hidden>
+          Set up an authenticator
+        </button>
+        <output class="api-list-state" id="api-mfa-feedback" aria-live="polite"></output>
+      </section>
     </section>
 
     <section class="card card-pad lifecycle-section" id="applications-section" aria-labelledby="applications-title">
@@ -176,7 +250,7 @@
       </div>
       <div class="table-scroll">
         <table class="lifecycle-table">
-          <thead><tr><th>Grant</th><th>Cycle</th><th>Draft status</th><th>Outcome</th><th>Awarded</th><th>Received</th></tr></thead>
+          <thead><tr><th scope="col">Grant</th><th scope="col">Cycle</th><th scope="col">Draft status</th><th scope="col">Outcome</th><th scope="col">Awarded</th><th scope="col">Received</th></tr></thead>
           <tbody id="applications-rows"></tbody>
         </table>
       </div>
@@ -213,8 +287,8 @@
   <div class="dialog-actions"><button class="btn btn-outline detail-close" type="button">Close</button></div>
 </dialog>
 <output id="toast" class="toast" aria-live="polite"></output>
-<script src="live-app.js"></script>
+<script src="live-app.js?v=pipeline-stage-filter"></script>
 <script src="grant-lifecycle.js"></script>
-<script src="pipeline.js"></script>
+<script src="pipeline.js?v=pipeline-stage-navigation"></script>
 </body>
 </html>

@@ -78,7 +78,8 @@ ALTER TABLE grants.user_roles ADD CONSTRAINT user_roles_role_check
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON grants.pipeline_tasks TO grants_app;
 GRANT SELECT, INSERT ON grants.stage_events TO grants_app;
-GRANT SELECT ON grants.user_roles TO grants_app, grants_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON grants.user_roles TO grants_app;
+GRANT SELECT ON grants.user_roles TO grants_api;
 GRANT SELECT ON grants.pipeline_tasks, grants.stage_events TO grants_api;
 GRANT USAGE, SELECT, UPDATE ON SEQUENCE grants.pipeline_tasks_id_seq,
     grants.stage_events_id_seq TO grants_app;

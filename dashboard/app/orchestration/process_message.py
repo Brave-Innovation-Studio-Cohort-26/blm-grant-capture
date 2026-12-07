@@ -1,8 +1,8 @@
 """Turns an ingested email into stored opportunities.
 
-Flow: email + PDF text -> Gemini -> Pydantic + code checks -> save in one
+Flow: email + PDF text -> the LLM -> Pydantic + code checks -> save in one
 transaction. The LLM call happens before the transaction opens so no database
-connection is held while waiting on Gemini.
+connection is held while waiting on the LLM.
 """
 
 from __future__ import annotations

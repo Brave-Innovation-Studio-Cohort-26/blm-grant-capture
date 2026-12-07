@@ -1,7 +1,7 @@
 """Pydantic models defining what valid LLM output looks like.
 
-These are also sent to Gemini as the response schema, so they stay simple:
-no default values (Gemini rejects them), dates as YYYY-MM-DD strings and
+These are also sent to the LLM as the response schema, so they stay simple:
+no default values (Gemini rejects them; Claude structured outputs ignore them), dates as YYYY-MM-DD strings and
 amounts as plain numbers. validation.py turns them into real dates/decimals.
 """
 

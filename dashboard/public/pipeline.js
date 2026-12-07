@@ -16,10 +16,9 @@
   const PROGRAMS = ["Brayden’s Books", "Brave Pets", "Brave Friends", "General/Other"];   // filter order: Books, Pets, Friends, General/Other
   const LABEL = { "Brayden’s Books": "Books", "Brave Pets": "Pets", "Brave Friends": "Friends", "General/Other": "General/Other" };
   const WIDTHS = [100, 88, 76, 64, 52, 40, 52, 64, 76];   // hourglass: narrows to Award Notification, widens after
-  const PAGE = 10;
   const base = window.GRANT_API_BASE || "/api";
   const root = document.getElementById("pipeline");
-  const S = { me: null, sum: null, tasks: [], list: { items: [], total: 0 }, stage: null, program: "", cycle: "", offset: 0, open: null };
+  const S = { me: null, sum: null, tasks: [], program: "", cycle: "", open: null };
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
   const compact = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 });
   const RANK = { viewer: 0, contributor: 1, grant_writer: 2, admin: 3 };
@@ -54,17 +53,23 @@
   function load() {
     const f = filterQs();
     const jobs = [call("/pipeline/me"), call("/pipeline/summary" + (f ? "?" + f : "")), call("/pipeline/tasks?limit=200")];
-    if (S.stage !== null) jobs.push(call(`/pipeline/grants?limit=${PAGE}&offset=${S.offset}&stage=${S.stage}${f ? "&" + f : ""}`));
-    return Promise.all(jobs).then(r => { S.me = r[0]; S.sum = r[1]; S.tasks = r[2].items; S.list = r[3] || { items: [], total: 0 }; show(true); draw(); })
-      .catch(e => { if (e.status === 401) showSignInPrompt(); else { show(true); body().innerHTML = head() + `<p class="pl-err">${esc(e.message || "The pipeline could not load.")}</p>`; } });
+    return Promise.all(jobs).then(r => { S.me = r[0]; S.sum = r[1]; S.tasks = r[2].items; show(true); draw(); })
+      .catch(e => {
+        if (e.status === 401) showSignInPrompt();
+        else {
+          const message = e.message || "The pipeline could not load.";
+          show(true);
+          body().innerHTML = head() + `<p class="pl-err">${esc(message)}</p>`;
+        }
+      });
   }
 
   /* ---------- sections ---------- */
   const metric = (label, value, sub) => `<div class="gp-metric"><span>${label}</span><strong>${value}</strong><small>${sub}</small></div>`;
-  function lifecycle(sm) {
+  function lifecycle(sm, guideId) {
     const rows = sm.stages.map((st, i) => {
       const w = WIDTHS[i], next = WIDTHS[Math.min(i + 1, 8)], [name, sub] = stageParts(i);
-      const row = `<li><button type="button" class="gp-stage" data-stage="${i}" aria-pressed="${S.stage === i}" aria-label="${esc(STAGES[i])}: ${usd(st.amount)}, ${plural(st.count, "grant")}">` +
+      const row = `<li><button type="button" class="gp-stage" data-stage="${i}" aria-label="View ${esc(STAGES[i])} in opportunities: ${usd(st.amount)}, ${plural(st.count, "grant")}">` +
         `<span class="gp-num">${String(i + 1).padStart(2, "0")}</span>` +
         `<span class="gp-band" aria-hidden="true" style="--c:var(--pl-s${i});--a:${(100 - w) / 2}%;--b:${(100 - next) / 2}%"></span>` +
         `<span class="gp-name">${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="gp-amt">${usd(st.amount)}</span><span class="gp-cnt">${plural(st.count, "grant")}</span></button></li>`;
@@ -72,16 +77,7 @@
     }).join("");
     return `<section class="gp-card" aria-labelledby="gp-life-title"><div class="gp-cardhead"><div><h3 id="gp-life-title">The grant lifecycle</h3><p>From the first possibility to continued partnership.</p></div>` +
       `<div class="gp-chips"><span class="pl-chip">9 stages</span><span>Select a stage to explore its grants</span></div></div><ol class="gp-life">${rows}</ol>` +
-      `<div class="gp-foot"><span>Stage colors match the key · shape shows the lifecycle</span><button class="btn" type="button" id="pl-guide">Stage guide</button></div></section>`;
-  }
-  function stagePanel() {
-    if (S.stage === null) return "";
-    const pages = Math.max(1, Math.ceil(S.list.total / PAGE)), page = Math.floor(S.offset / PAGE) + 1;
-    const rows = S.list.items.map(g => `<tr tabindex="0" data-open="${g.opportunity_id}" aria-label="Open ${esc(g.title)}"><td><strong>${esc(g.title)}</strong><br><small>${esc(g.funder || "Funder not listed")}</small></td><td><span class="pl-chip">${esc(LABEL[g.program] || g.program)}</span></td><td>${g.award_amount != null ? usd(g.award_amount) : "—"}</td><td>${esc(g.deadline || "—")}</td></tr>`).join("");
-    return `<section class="gp-card" aria-label="Grants in ${esc(STAGES[S.stage])}"><div class="gp-cardhead"><div><h3>${esc(stageParts(S.stage)[0])}</h3><p>${plural(S.list.total, "grant")} in this stage</p></div><button class="btn" type="button" id="pl-clearstage">Clear selection</button></div>` +
-      (rows ? `<div class="pl-scroll"><table class="pl-table"><thead><tr><th>Opportunity</th><th>Program</th><th>Amount</th><th>Deadline</th></tr></thead><tbody>${rows}</tbody></table></div>` +
-        `<div class="pl-pages"><button class="btn" type="button" data-page="-1"${page <= 1 ? " disabled" : ""}>Previous</button>Page ${page} of ${pages}<button class="btn" type="button" data-page="1"${page >= pages ? " disabled" : ""}>Next</button></div>`
-        : '<p class="gp-empty">No grants in this stage for this view.</p>') + "</section>";
+      `<div class="gp-foot"><span>Stage colors match the key · shape shows the lifecycle</span><button class="btn" type="button" id="${guideId || "pl-guide"}">Stage guide</button></div></section>`;
   }
   const taskLi = (t, del) => `<li><input type="checkbox" data-done="${t.id}" aria-label="Complete ${esc(t.title)}"><button type="button" class="pl-link" data-edittask="${t.id}" data-title="${esc(t.title)}" data-due="${esc(t.due)}">${esc(t.title)}</button>` +
     (t.opportunity_title ? `<span class="pl-chip">${esc(t.opportunity_title)}</span>` : "") + `<span class="due${t.due < today() ? " pl-late" : ""}">${esc(t.due)}</span>` +
@@ -115,7 +111,7 @@
       `<div class="gp-landscape"><h3>Your grant landscape <em>· ${plural(sm.total_grants, "grant")}</em></h3><div class="gp-filters">` +
         `<select id="pl-prog" aria-label="Program"><option value="">All programs</option>${opts(PROGRAMS, S.program, p => LABEL[p])}</select>` +
         `<select id="pl-cycle" aria-label="Cycle"><option value="">All cycles</option>${opts(sm.cycles || [], S.cycle)}</select></div></div>` +
-      lifecycle(sm) + stagePanel() + trio(sm);
+      lifecycle(sm) + trio(sm);
     if (!writer) root.querySelectorAll("[data-done],[data-deltask],[data-edittask]").forEach(n => { n.disabled = true; });
   }
 
@@ -203,30 +199,36 @@
   /* ---------- wiring ---------- */
   function mount() {
     root.innerHTML = '<div id="pl-body"></div><dialog class="pl-dialog" id="pl-dialog" aria-label="Grant pipeline details"></dialog>';
-    root.addEventListener("click", e => {
-      const t = e.target.closest("[data-stage],[data-open],[data-page],[data-close],[data-deltask],[data-edittask],[data-program],#pl-add,#pl-addtask,#pl-viewall,#pl-guide,#pl-export,#pl-clearstage");
+    const handleClick = e => {
+      const t = e.target.closest("[data-stage],[data-open],[data-close],[data-deltask],[data-edittask],[data-program],#pl-add,#pl-addtask,#pl-viewall,#pl-guide,#pl-export");
       if (!t) return;
-      if (t.dataset.stage !== undefined) { const s = Number(t.dataset.stage); S.stage = S.stage === s ? null : s; S.offset = 0; load(); }
+      if (t.dataset.stage !== undefined) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("stage", t.dataset.stage);
+        url.hash = "opportunities-section";
+        window.location.assign(url.toString());
+      }
       else if (t.dataset.open) openGrant(t.dataset.open);
-      else if (t.dataset.page) { S.offset = Math.max(0, S.offset + Number(t.dataset.page) * PAGE); load(); }
       else if (t.hasAttribute("data-close")) closeDialog();
       else if (t.dataset.deltask) call("/pipeline/tasks/" + t.dataset.deltask + "/delete", "POST").then(load).then(() => { if (document.getElementById("pl-alltasks")) allTasks(); });
       else if (t.dataset.edittask) editTask(t);
-      else if (t.dataset.program) { S.program = S.program === t.dataset.program ? "" : t.dataset.program; S.offset = 0; load(); }
+      else if (t.dataset.program) { S.program = S.program === t.dataset.program ? "" : t.dataset.program; load(); }
       else if (t.id === "pl-add") addDialog();
       else if (t.id === "pl-addtask") taskDialog();
       else if (t.id === "pl-viewall") allTasks();
       else if (t.id === "pl-guide") stageGuide();
       else if (t.id === "pl-export") exportCsv();
-      else if (t.id === "pl-clearstage") { S.stage = null; S.offset = 0; load(); }
-    });
-    root.addEventListener("keydown", e => { if (e.key !== "Enter" && e.key !== " ") return; const t = e.target.closest("tr[data-open]"); if (t) { e.preventDefault(); t.click(); } });
-    root.addEventListener("change", e => {
+    };
+    const handleKeydown = e => { if (e.key !== "Enter" && e.key !== " ") return; const t = e.target.closest("tr[data-open]"); if (t) { e.preventDefault(); t.click(); } };
+    const handleChange = e => {
       const el = e.target;
-      if (el.id === "pl-prog") { S.program = el.value; S.offset = 0; load(); }
-      else if (el.id === "pl-cycle") { S.cycle = el.value; S.offset = 0; load(); }
+      if (el.id === "pl-prog") { S.program = el.value; load(); }
+      else if (el.id === "pl-cycle") { S.cycle = el.value; load(); }
       else if (el.dataset.done) call("/pipeline/tasks/" + el.dataset.done + "/update", "POST", { done: true }).then(load).then(() => { if (document.getElementById("pl-alltasks")) allTasks(); });
-    });
+    };
+    root.addEventListener("click", handleClick);
+    root.addEventListener("keydown", handleKeydown);
+    root.addEventListener("change", handleChange);
     root.addEventListener("submit", e => { e.preventDefault(); if (e.target.dataset.act) submit(e.target); });
   }
   function init() {
@@ -235,7 +237,13 @@
     const pipelineLink = document.querySelector('.nav-item[href="#pipeline"]');
     if (pipelineLink) pipelineLink.addEventListener("click", () => { if (root.hidden) showSignInPrompt(); });
     const out = document.getElementById("api-signout");
-    const check = () => { if (out && !out.hidden) load(); else show(false); };
+    const check = () => {
+      if (out && !out.hidden) load();
+      else {
+        show(false);
+        S.me = null; S.sum = null; S.tasks = [];
+      }
+    };
     if (out) new MutationObserver(check).observe(out, { attributes: true, attributeFilter: ["hidden"] });
     check();
   }

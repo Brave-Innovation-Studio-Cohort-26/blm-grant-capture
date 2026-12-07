@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections import defaultdict
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Literal
@@ -21,6 +22,7 @@ from app.db.models import (
     Opportunity,
     UserRole,
 )
+from app.pipeline.audit import record_audit
 from app.pipeline.rules import GateError, require
 
 router = APIRouter(prefix="/applications", tags=["applications"])
@@ -116,7 +118,9 @@ def _read_items(
     cycle: int | None = None,
     start_date: date | None = None,
     end_date: date | None = None,
-) -> list[dict]:
+    limit: int | None = None,
+    offset: int = 0,
+) -> tuple[int, list[dict]]:
     statement = (
         select(GrantApplication, Opportunity.title, Opportunity.funder, Opportunity.program)
         .join(Opportunity, Opportunity.opportunity_id == GrantApplication.opportunity_id)
@@ -130,21 +134,39 @@ def _read_items(
         statement = statement.where(activity_date >= start_date)
     if end_date is not None:
         statement = statement.where(activity_date <= end_date)
-    records = db.execute(
-        statement.order_by(GrantApplication.application_cycle.desc(), GrantApplication.id.desc())
-    ).all()
+    total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
+    ordered = statement.order_by(GrantApplication.application_cycle.desc(), GrantApplication.id.desc())
+    if limit is not None:
+        ordered = ordered.limit(limit).offset(offset)
+    records = db.execute(ordered).all()
+    if not records:
+        return int(total), []
+
+    application_ids = [application.id for application, _, _, _ in records]
+    receipt_rows = db.execute(
+        select(GrantReceipt)
+        .where(GrantReceipt.application_id.in_(application_ids))
+        .order_by(GrantReceipt.application_id, GrantReceipt.received_on, GrantReceipt.id)
+    ).scalars().all()
+    events_rows = db.execute(
+        select(ApplicationStatusEvent)
+        .where(ApplicationStatusEvent.application_id.in_(application_ids))
+        .order_by(ApplicationStatusEvent.application_id, ApplicationStatusEvent.id.desc())
+    ).scalars().all()
+
+    receipts_by_application: dict[int, list[GrantReceipt]] = defaultdict(list)
+    for receipt in receipt_rows:
+        receipts_by_application[receipt.application_id].append(receipt)
+
+    history_by_application: dict[int, list[ApplicationStatusEvent]] = defaultdict(list)
+    for event in events_rows:
+        history_by_application[event.application_id].append(event)
+
     items = []
     for application, title, funder, program in records:
-        receipt_rows = db.scalars(
-            select(GrantReceipt).where(GrantReceipt.application_id == application.id)
-            .order_by(GrantReceipt.received_on, GrantReceipt.id)
-        ).all()
-        history = db.scalars(
-            select(ApplicationStatusEvent).where(
-                ApplicationStatusEvent.application_id == application.id
-            ).order_by(ApplicationStatusEvent.id.desc())
-        ).all()
-        received = sum((receipt.amount for receipt in receipt_rows), Decimal(0))
+        receipt_rows_for_app = receipts_by_application.get(application.id, [])
+        history = history_by_application.get(application.id, [])
+        received = sum((receipt.amount for receipt in receipt_rows_for_app), Decimal(0))
         items.append({
             "id": application.id,
             "opportunity_id": application.opportunity_id,
@@ -167,7 +189,7 @@ def _read_items(
             "receipts": [
                 {"id": receipt.id, "amount": receipt.amount, "received_on": receipt.received_on,
                  "note": receipt.note}
-                for receipt in receipt_rows
+                for receipt in receipt_rows_for_app
             ],
             "history": [
                 {"field": event.field, "from_value": event.from_value, "to_value": event.to_value,
@@ -175,7 +197,7 @@ def _read_items(
                 for event in history
             ],
         })
-    return items
+    return int(total), items
 
 
 @router.get("")
@@ -185,15 +207,28 @@ def list_applications(
     cycle: int | None = Query(default=None, ge=2000, le=2200),
     start_date: date | None = None,
     end_date: date | None = None,
+    limit: int = Query(default=25, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    page: int | None = Query(default=None, ge=1),
+    page_size: int | None = Query(default=None, ge=1, le=200),
     db: Session = Depends(get_db),
 ) -> dict:
     if start_date and end_date and start_date > end_date:
         raise HTTPException(422, "start_date must be on or before end_date.")
-    items = _read_items(
-        db, opportunity_id=opportunity_id, cycle=cycle,
-        start_date=start_date, end_date=end_date,
+    if page_size is not None:
+        limit = page_size
+    if page is not None:
+        offset = (page - 1) * limit
+    total, items = _read_items(
+        db,
+        opportunity_id=opportunity_id,
+        cycle=cycle,
+        start_date=start_date,
+        end_date=end_date,
+        limit=limit,
+        offset=offset,
     )
-    return {"items": items, "total": len(items)}
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
 @router.post("/opportunities/{opportunity_id}", status_code=201)
@@ -220,6 +255,9 @@ def create_application(
         db.add(application)
         db.flush()
         _event(db, application, user, "draft_status", None, application.draft_status)
+        record_audit(db, entity_type="application", entity_id=application.id, action="create", actor=user,
+                     before=None, after={"opportunity_id": opportunity_id, "application_cycle": application.application_cycle,
+                                         "draft_status": application.draft_status, "requested_amount": application.requested_amount})
         db.commit()
         return {"id": application.id, "opportunity_id": opportunity_id,
                 "application_cycle": application.application_cycle}
@@ -234,6 +272,8 @@ def update_application(
         application = db.get(GrantApplication, application_id, with_for_update=True)
         if application is None:
             raise HTTPException(404, "Application not found.")
+        before = {"draft_status": application.draft_status, "requested_amount": application.requested_amount,
+                  "submitted_at": application.submitted_at}
         if body.draft_status is not None:
             if application.outcome in {"approved", "denied"} and body.draft_status != application.draft_status:
                 raise HTTPException(409, "A decided application cannot change draft status.")
@@ -246,6 +286,11 @@ def update_application(
         if "requested_amount" in body.model_fields_set:
             application.requested_amount = body.requested_amount
         application.updated_at = datetime.now(timezone.utc)
+        after = {"draft_status": application.draft_status, "requested_amount": application.requested_amount,
+                 "submitted_at": application.submitted_at}
+        if before != after:
+            record_audit(db, entity_type="application", entity_id=application.id, action="update", actor=user,
+                         before=before, after=after)
         db.commit()
         return {"id": application.id, "draft_status": application.draft_status,
                 "submitted_at": application.submitted_at}
@@ -269,12 +314,17 @@ def record_decision(
         if body.outcome == "denied" and body.awarded_amount is not None:
             raise HTTPException(422, "A denied application cannot have an awarded amount.")
         previous = application.outcome
+        before = {"outcome": application.outcome, "awarded_amount": application.awarded_amount,
+                  "decision_at": application.decision_at}
         application.outcome = body.outcome
         application.awarded_amount = body.awarded_amount
         application.decision_at = body.decision_at or date.today()
         application.updated_at = datetime.now(timezone.utc)
         if previous != application.outcome:
             _event(db, application, user, "outcome", previous, application.outcome)
+        record_audit(db, entity_type="application", entity_id=application.id, action="decision", actor=user,
+                     before=before, after={"outcome": application.outcome, "awarded_amount": application.awarded_amount,
+                                           "decision_at": application.decision_at})
         db.commit()
         return {"id": application.id, "outcome": application.outcome,
                 "awarded_amount": application.awarded_amount,
@@ -310,6 +360,10 @@ def record_receipt(
             created_by=uuid.UUID(user["id"]),
         )
         db.add(receipt)
+        db.flush()
+        record_audit(db, entity_type="receipt", entity_id=receipt.id, action="receipt_recorded", actor=user,
+                     before=None, after={"application_id": application.id, "amount": receipt.amount,
+                                         "received_on": receipt.received_on, "note": receipt.note})
         db.commit()
         return {"id": receipt.id, "received_total": received + body.amount,
                 "outstanding_amount": application.awarded_amount - received - body.amount}

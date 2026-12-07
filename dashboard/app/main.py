@@ -6,8 +6,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api import applications, auth, cron, health, ingestion, opportunities, pipeline, reports
+from app.api import applications, auth, cron, grant_imports, health, ingestion, opportunities, pipeline, reports
 from app.core.config import Settings, get_settings
+from app.core.security import SecurityHeadersMiddleware
 
 PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"
 
@@ -31,12 +32,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Accept", "Content-Type"],
         allow_credentials=True,
     )
+    app.add_middleware(SecurityHeadersMiddleware)
     app.include_router(auth.router, prefix="/api")
     app.include_router(health.router, prefix="/api")
     app.include_router(cron.router, prefix="/api")
     app.include_router(opportunities.router, prefix="/api")
     app.include_router(pipeline.router, prefix="/api")
     app.include_router(ingestion.router, prefix="/api")
+    app.include_router(grant_imports.router, prefix="/api")
     app.include_router(applications.router, prefix="/api")
     app.include_router(reports.router, prefix="/api")
     app.mount("/", StaticFiles(directory=PUBLIC_DIR, html=True), name="public")

@@ -1,4 +1,4 @@
-"""Sends extracted text to Gemini or a local Ollama model for structured data."""
+"""Sends extracted text to Claude, Gemini, or a local Ollama model for structured data."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import urllib.request
 from functools import lru_cache
 from typing import TypeVar
 
+import anthropic
 from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel, ValidationError
@@ -28,6 +29,53 @@ T = TypeVar("T", bound=BaseModel)
 
 class RetryableError(Exception):
     """A temporary failure worth trying again."""
+
+
+@lru_cache
+def _claude_client() -> anthropic.Anthropic:
+    # The outer provider loop owns retries so attempts and delays stay bounded.
+    return anthropic.Anthropic(api_key=require("anthropic_api_key"), max_retries=0)
+
+
+def _call_claude(system: str, prompt: str, schema: type[BaseModel]) -> str:
+    """Ask Claude for output constrained to `schema` via structured outputs."""
+
+    settings = get_settings()
+    try:
+        response = _claude_client().beta.messages.parse(
+            model=settings.anthropic_model,
+            max_tokens=16000,
+            system=system,
+            messages=[{"role": "user", "content": prompt}],
+            output_format=schema,
+            output_config={"effort": settings.anthropic_effort},
+            # If a safety classifier declines, the API re-runs the request on a
+            # fallback model chosen by refusal category instead of failing.
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+        )
+    except anthropic.APIConnectionError as error:
+        raise RetryableError(str(error)) from error
+    except anthropic.APIStatusError as error:
+        if error.status_code in RETRYABLE_CODES:
+            raise RetryableError(str(error)) from error
+        raise
+
+    log.info(
+        "claude extraction model=%s stop_reason=%s input_tokens=%s output_tokens=%s request_id=%s",
+        response.model,
+        response.stop_reason,
+        response.usage.input_tokens,
+        response.usage.output_tokens,
+        response._request_id,
+    )
+    if response.stop_reason == "refusal":
+        raise RuntimeError("Claude declined to extract this source (refusal)")
+    if response.stop_reason == "max_tokens":
+        raise RuntimeError("Claude output hit max_tokens before the extraction was complete")
+    if response.parsed_output is None:
+        raise RuntimeError(f"Claude returned no structured output (stop_reason={response.stop_reason})")
+    return response.parsed_output.model_dump_json()
 
 
 @lru_cache
@@ -82,9 +130,9 @@ def _call_ollama(system: str, prompt: str, schema: type[BaseModel]) -> str:
             f"Ollama HTTP {error.code}: {error.read().decode(errors='replace')}"
         ) from error
     except urllib.error.URLError as error:
-        raise RuntimeError(
+        raise RetryableError(
             f"cannot reach Ollama at {settings.ollama_url} ({error.reason}); "
-            "is `ollama serve` running?"
+            "is ollama serve running?"
         ) from error
 
 
@@ -92,7 +140,11 @@ def generate_json(system: str, prompt: str, schema: type[T]) -> T:
     """Ask the configured LLM for JSON matching `schema`, retrying temporary failures."""
 
     provider = get_settings().llm_provider
-    call = _call_ollama if provider == "ollama" else _call_gemini
+    call = {
+        "claude": _call_claude,
+        "gemini": _call_gemini,
+        "ollama": _call_ollama,
+    }[provider]
 
     for attempt in range(1, ATTEMPTS + 1):
         try:
@@ -100,7 +152,7 @@ def generate_json(system: str, prompt: str, schema: type[T]) -> T:
         except (RetryableError, ValidationError) as error:
             if attempt == ATTEMPTS:
                 raise
-            wait = 5 * 2**attempt
+            wait = 2**attempt
             log.warning(
                 "%s attempt %d failed (%s); retrying in %ds",
                 provider,

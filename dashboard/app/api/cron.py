@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from app.core.config import get_settings
-from app.orchestration.process_scheduled_message import run_one_message
+from app.orchestration.process_scheduled_message import run_batch
 
 router = APIRouter(prefix="/cron", tags=["cron"])
 
@@ -33,5 +33,5 @@ def require_cron_secret(authorization: Annotated[str | None, Header()] = None) -
 
 
 @router.get("/ingest", dependencies=[Depends(require_cron_secret)])
-def ingest_one_message() -> dict[str, str | int]:
-    return run_one_message()
+def ingest_batch() -> dict[str, str | int]:
+    return run_batch()

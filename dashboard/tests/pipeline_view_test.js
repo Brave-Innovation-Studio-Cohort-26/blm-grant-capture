@@ -2,17 +2,18 @@
 const fs = require("node:fs"), vm = require("node:vm"), assert = require("node:assert/strict");
 const SRC = fs.readFileSync(__dirname + "/../public/pipeline.js", "utf8");
 function boot({ signedIn = true, role = "grant_writer", data }) {
-  const urls = [], handlers = {};
+  const urls = [], handlers = {}, navigation = { href: "https://grants.example/?cycle=2027#pipeline", assigned: "" };
+  class TestURL extends URL { static createObjectURL() {} }
   const el = () => ({ innerHTML: "", hidden: true, dataset: {}, addEventListener(t, f) { handlers[t] = f; }, querySelector() { return body; }, querySelectorAll() { return []; }, showModal() { this.open = true; }, close() { this.open = false; }, hasAttribute: () => false });
   const body = el(), root = el(), out = el(), dlg = el(); out.hidden = !signedIn;
   const D = Object.assign({ me: { id: "u", email: "a@b.c", role }, summary: EMPTY, grants: { items: [], total: 0 }, tasks: { items: [] } }, data);
-  const ctx = { window: { GRANT_API_BASE: "/api" }, Intl, Promise, Date, Number, String, Object, JSON, Math, URL: { createObjectURL() {} }, FormData: class { forEach() {} }, setTimeout, clearTimeout, alert() {}, MutationObserver: class { observe() {} },
+  const ctx = { window: { GRANT_API_BASE: "/api", location: { get href() { return navigation.href; }, assign(value) { navigation.assigned = value; } } }, Intl, Promise, Date, Number, String, Object, JSON, Math, URL: TestURL, FormData: class { forEach() {} }, setTimeout, clearTimeout, alert() {}, MutationObserver: class { observe() {} },
     document: { getElementById: id => (id === "pipeline" ? root : id === "api-signout" ? out : id === "pl-dialog" ? dlg : null), querySelector: () => null, createElement: () => el(), body: el() },
     fetch: async u => { urls.push(u); const k = u.replace("/api/pipeline", "").split("?")[0].replace(/^\//, "");
       if (!signedIn) return { ok: false, status: 401, json: async () => ({ detail: "Not signed in" }) };
       const r = k === "me" ? D.me : k === "summary" ? D.summary : k === "grants" ? D.grants : k === "tasks" ? D.tasks : {}; return { ok: true, status: 200, json: async () => r }; } };
   vm.createContext(ctx); vm.runInContext(SRC, ctx);
-  return { body, root, urls, click: dataset => handlers.click({ target: { closest: () => ({ dataset, hasAttribute: () => false, id: dataset.id || "" }) } }), change: (id, value) => handlers.change({ target: { id, value, dataset: {} } }), wait: () => new Promise(r => setTimeout(r, 40)) };
+  return { body, root, urls, navigation, click: dataset => handlers.click({ target: { closest: () => ({ dataset, hasAttribute: () => false, id: dataset.id || "" }) } }), change: (id, value) => handlers.change({ target: { id, value, dataset: {} } }), wait: () => new Promise(r => setTimeout(r, 40)) };
 }
 const EMPTY = { total_grants: 0, upcoming: [], cycles: [], stages: Array.from({ length: 9 }, (_, i) => ({ stage: i, count: 0, amount: 0 })), programs: ["Brave Friends", "Brave Pets", "Brayden’s Books", "General/Other"].map(p => ({ program: p, amount: 0 })),
   open_total: 0, open_count: 0, active_awards: 0, active_count: 0, applications_in_progress: 0, applications_amount: 0, tasks_due_soon: 0, tasks_due_today: 0, tasks_open: 0 };
@@ -52,12 +53,14 @@ const inOrder = (haystack, needles) => { let at = 0; for (const n of needles) { 
   inOrder(plain, ["On the horizon", "Pet <Fund>", "2026-12-01", "Demo Trust · Qualified"]);
   assert.ok(h.includes("Pet &lt;Fund&gt;") && !h.includes("Pet <Fund>"), "escaped"); assert.ok(h.includes("pl-late"), "overdue task flagged"); assert.ok(h.includes("4 open tasks · by due date"));
   assert.ok(h.includes('<option value="2027">2027</option>') && h.includes("<option value=\"Brayden’s Books\">Books</option>"), "filters list real cycles and short program names");
-  // 3. selecting a stage lists its grants; filters and program share narrow the view
-  t.click({ stage: "5" }); await t.wait(); h = t.body.innerHTML;
-  assert.ok(t.urls.some(u => u.includes("/pipeline/grants?") && u.includes("stage=5")), "stage fetches its grants"); assert.ok(h.includes('aria-pressed="true"') && h.includes("1 grant in this stage") && h.includes('data-open="7"'));
+  // 3. selecting a stage opens Opportunities with the matching filter selected
+  t.click({ stage: "5" }); await t.wait();
+  assert.equal(t.navigation.assigned, "https://grants.example/?cycle=2027&stage=5#opportunities-section");
+  assert.ok(!t.urls.some(u => u.includes("/pipeline/grants?")), "stage navigation does not fetch the old inline stage panel");
+  // Filter changes in the pipeline still work independently.
+  t.navigation.assigned = "";
   t.change("pl-cycle", "2027"); await t.wait(); assert.ok(t.urls.some(u => u.includes("/pipeline/summary?") && u.includes("cycle=2027")), "cycle filter reaches the summary");
   t.click({ program: "Brave Pets" }); await t.wait(); assert.ok(t.urls.some(u => u.includes("program=Brave%20Pets") && u.includes("cycle=2027")), "program share filters the view");
-  t.click({ stage: "5" }); await t.wait(); assert.ok(!t.body.innerHTML.includes("gp-card\" aria-label=\"Grants in"), "selecting the stage again clears it");
   // 4. roles and sign-in
   t = boot({ role: "viewer", data }); await t.wait(); plain = text(t.body.innerHTML);
   assert.ok(plain.includes("Export") && !plain.includes("Add grant") && !plain.includes("Add task"), "viewers can read and export, not add");

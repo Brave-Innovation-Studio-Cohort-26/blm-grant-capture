@@ -20,6 +20,7 @@ def list_opportunities(
     _: AuthenticatedUser,
     search: str | None = Query(default=None, max_length=200),
     status: OpportunityStatus | None = None,
+    stage: int | None = Query(default=None, ge=0, le=8),
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
@@ -30,6 +31,7 @@ def list_opportunities(
         search=search.strip() if search else None,
         limit=limit,
         offset=offset,
+        stage=stage,
     )
     return OpportunityListResponse(
         items=items,

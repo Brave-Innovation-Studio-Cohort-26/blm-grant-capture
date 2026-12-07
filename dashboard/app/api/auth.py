@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import logging
 from typing import Annotated, Any
 from urllib.parse import urljoin, urlsplit
+from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -28,6 +31,16 @@ class LoginRequest(BaseModel):
 class AuthUserResponse(BaseModel):
     id: str
     email: str | None = None
+    aal: str = "aal1"
+
+
+class MfaEnrollRequest(BaseModel):
+    friendly_name: str = Field(default="Grant Capture", min_length=1, max_length=100)
+
+
+class MfaVerifyRequest(BaseModel):
+    factor_id: UUID
+    code: str = Field(pattern=r"^[0-9]{6}$")
 
 
 class AuthRejected(Exception):
@@ -69,7 +82,7 @@ def _auth_request(
     path: str,
     *,
     method: str = "POST",
-    payload: dict[str, str] | None = None,
+    payload: dict[str, Any] | None = None,
     access_token: str | None = None,
 ) -> dict[str, Any]:
     url, anon_key = _auth_url(path)
@@ -112,6 +125,17 @@ def _auth_request(
             detail="Supabase Auth returned an invalid response.",
         )
     return result
+
+
+def _assurance_level(access_token: str) -> str:
+    """Read Supabase's AAL claim after the token has been validated by Auth."""
+    try:
+        payload = access_token.split(".")[1]
+        decoded = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
+        claims = json.loads(decoded)
+    except (IndexError, ValueError, UnicodeDecodeError, json.JSONDecodeError):
+        return "aal1"
+    return "aal2" if isinstance(claims, dict) and claims.get("aal") == "aal2" else "aal1"
 
 
 def supabase_password_login(email: str, password: str) -> dict[str, Any]:
@@ -211,6 +235,7 @@ def require_authenticated_user(
                     status_code=status.HTTP_502_BAD_GATEWAY,
                     detail="Supabase Auth returned an invalid user profile.",
                 )
+            user["aal"] = _assurance_level(access_token)
             request.state.access_token = access_token
             return user
 
@@ -224,7 +249,9 @@ def require_authenticated_user(
                     detail="Supabase Auth returned an invalid refreshed session.",
                 )
             _set_session_cookies(response, session, request)
-            request.state.access_token = session["access_token"]
+            access_token = session["access_token"]
+            user["aal"] = _assurance_level(access_token)
+            request.state.access_token = access_token
             return user
 
     raise HTTPException(
@@ -251,25 +278,178 @@ def login(
             detail="Supabase Auth returned an incomplete user profile.",
         )
     _set_session_cookies(response, session, request)
-    return AuthUserResponse(id=user["id"], email=user.get("email"))
+    access_token = session["access_token"]
+    return AuthUserResponse(
+        id=user["id"],
+        email=user.get("email"),
+        aal=_assurance_level(access_token),
+    )
 
 
 @router.get("/me")
 def current_user(user: AuthenticatedUser) -> AuthUserResponse:
-    return AuthUserResponse(id=user["id"], email=user.get("email"))
+    return AuthUserResponse(id=user["id"], email=user.get("email"), aal=user["aal"])
+
+
+def _access_token(request: Request) -> str:
+    access_token = getattr(request.state, "access_token", None)
+    if not isinstance(access_token, str):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sign in with your organization account.",
+        )
+    return access_token
+
+
+def _totp_factors(access_token: str) -> list[dict[str, str]]:
+    try:
+        result = _auth_request("factors", method="GET", access_token=access_token)
+    except AuthRejected as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="The Supabase Auth session could not be verified.",
+        ) from error
+
+    raw_factors = result.get("all", result.get("factors", result.get("totp")))
+    if not isinstance(raw_factors, list):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Supabase Auth returned an invalid MFA factor list.",
+        )
+    factors = []
+    for factor in raw_factors:
+        if not isinstance(factor, dict):
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Supabase Auth returned an invalid MFA factor.",
+            )
+        factor_type = factor.get("factor_type", factor.get("type"))
+        factor_id = factor.get("id")
+        if factor_type != "totp" or not isinstance(factor_id, str):
+            continue
+        factors.append({
+            "id": factor_id,
+            "friendly_name": str(factor.get("friendly_name") or "Authenticator"),
+            "status": str(factor.get("status") or "unverified"),
+        })
+    return factors
+
+
+@router.get("/mfa")
+def mfa_status(user: AuthenticatedUser, request: Request) -> dict:
+    access_token = _access_token(request)
+    return {"aal": user["aal"], "factors": _totp_factors(access_token)}
+
+
+@router.post("/mfa/enroll")
+def enroll_mfa(
+    body: MfaEnrollRequest,
+    request: Request,
+    _: AuthenticatedUser,
+) -> dict:
+    try:
+        result = _auth_request(
+            "factors",
+            payload={"factor_type": "totp", "friendly_name": body.friendly_name},
+            access_token=_access_token(request),
+        )
+    except AuthRejected as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Supabase Auth could not start MFA enrollment.",
+        ) from error
+    totp = result.get("totp")
+    factor_id = result.get("id")
+    if (
+        not isinstance(factor_id, str)
+        or not isinstance(totp, dict)
+        or not isinstance(totp.get("qr_code"), str)
+        or not totp["qr_code"].startswith("data:image/svg+xml")
+        or not isinstance(totp.get("secret"), str)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Supabase Auth returned an invalid MFA enrollment response.",
+        )
+    return {
+        "factor_id": factor_id,
+        "qr_code": totp["qr_code"],
+        "secret": totp["secret"],
+    }
+
+
+@router.post("/mfa/verify")
+def verify_mfa(
+    body: MfaVerifyRequest,
+    request: Request,
+    response: Response,
+    user: AuthenticatedUser,
+) -> dict[str, str]:
+    access_token = _access_token(request)
+    factor_path = f"factors/{body.factor_id}"
+    try:
+        challenge = _auth_request(
+            f"{factor_path}/challenge",
+            access_token=access_token,
+        )
+        challenge_id = challenge.get("id")
+        if not isinstance(challenge_id, str):
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Supabase Auth returned an invalid MFA challenge.",
+            )
+        session = _auth_request(
+            f"{factor_path}/verify",
+            payload={"challenge_id": challenge_id, "code": body.code},
+            access_token=access_token,
+        )
+    except AuthRejected as error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="The authenticator code could not be verified.",
+        ) from error
+
+    new_access_token = session.get("access_token")
+    refreshed_user = session.get("user")
+    if (
+        not isinstance(new_access_token, str)
+        or not isinstance(refreshed_user, dict)
+        or refreshed_user.get("id") != user["id"]
+        or _assurance_level(new_access_token) != "aal2"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Supabase Auth did not return a valid AAL2 session.",
+        )
+    _set_session_cookies(response, session, request)
+    request.state.access_token = new_access_token
+    return {"aal": "aal2"}
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(
-    response: Response,
-    request: Request,
-    _: AuthenticatedUser,
-) -> None:
-    access_token = getattr(request.state, "access_token", None)
+def logout(response: Response, request: Request) -> None:
+    """Revoke a presented session when possible and always clear local cookies.
+
+    Logout remains available after a session expires, so a stale browser session
+    can be cleared without first passing the authentication dependency.
+    """
+    access_token = request.cookies.get(ACCESS_COOKIE)
     if access_token:
         try:
             _auth_request("logout", access_token=access_token)
         except AuthRejected:
-            log.warning("Supabase Auth rejected the session during logout.")
-    response.delete_cookie(ACCESS_COOKIE, path=COOKIE_PATH, httponly=True)
-    response.delete_cookie(REFRESH_COOKIE, path=COOKIE_PATH, httponly=True)
+            # The provider may already have expired/revoked this session. Local
+            # cookie cleanup must still succeed.
+            log.info("Supabase Auth session was already invalid during logout.")
+        except HTTPException:
+            # Do not keep credentials in the browser just because the provider
+            # is temporarily unavailable. The client can retry sign-in later.
+            log.warning("Supabase Auth was unavailable while clearing a session.")
+    settings = get_settings()
+    secure = settings.auth_cookie_secure
+    response.delete_cookie(
+        ACCESS_COOKIE, path=COOKIE_PATH, httponly=True, secure=secure, samesite="strict"
+    )
+    response.delete_cookie(
+        REFRESH_COOKIE, path=COOKIE_PATH, httponly=True, secure=secure, samesite="strict"
+    )

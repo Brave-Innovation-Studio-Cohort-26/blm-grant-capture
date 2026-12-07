@@ -6,8 +6,14 @@
   var apiPort = requestedPort && /^\d+$/.test(requestedPort)
     && Number(requestedPort) >= 1 && Number(requestedPort) <= 65535
     ? Number(requestedPort)
-    : 8010;
-  window.GRANT_API_BASE = isLocal
-    ? "http://" + apiHost + ":" + apiPort + "/api"
-    : "/api";
+    : null;
+
+  if (apiPort !== null && isLocal) {
+    window.GRANT_API_BASE = "http://" + apiHost + ":" + apiPort + "/api";
+    return;
+  }
+
+  window.GRANT_API_BASE = window.location.origin
+    ? window.location.origin + "/api"
+    : (isLocal ? "http://" + apiHost + "/api" : "/api");
 })();

@@ -41,6 +41,10 @@ class Opportunity(Base):
             "'in_progress', 'completed', 'expired')",
             name="opportunities_status_check",
         ),
+        CheckConstraint(
+            "support_type IN ('cash_grant', 'in_kind_donation', 'sponsorship', 'other')",
+            name="opportunities_support_type_check",
+        ),
         {"schema": "grants"},
     )
 
@@ -51,6 +55,9 @@ class Opportunity(Base):
     )
     title: Mapped[str] = mapped_column(Text, nullable=False)
     funder: Mapped[str | None] = mapped_column(Text)
+    support_type: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'cash_grant'")
+    )
     number_previous_applications: Mapped[int] = mapped_column(
         Integer,
         nullable=False,

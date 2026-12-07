@@ -1,109 +1,146 @@
 # Demo acceptance and recovery checklist
 
-> **Document control** — Last verified: 2026-11-18 | Applicable revision: ez-v2-review baseline ca9998d51c0fc847dd3147ce6cc1106623c93fcf (no release version declared) | Audience: demo lead, service operator, QA, and Foundation reviewers | Owner: demo/service owner (named person and contact channel to be designated).
+> **Document control** — Last verified: 2026-11-18 | Applicable revision: `139853a` (source baseline checked; no product release is declared) | Audience: demo owner, presenter, QA, and service operators | Owner: demo/release owner (named owner and contact to be assigned).
 
-This checklist is an evidence record, not a claim that staging or production has passed. Complete it against the deployed dev-review staging build using synthetic or approved redacted data. Record the exact commit SHA and environment for every run.
+## How to use this checklist
 
-## 1. Build and environment identity
+This is an acceptance record, not proof that the listed checks have passed. Mark an item complete only when its evidence has been captured for the specific environment and commit being demonstrated. Record **Not applicable** with a reason; do not silently skip a check.
 
-- [ ] Record GitHub repository, source PR/merge commit, and deployed commit SHA.
-- [ ] Confirm the deployment is from dev-review; do not use production credentials or production data.
-- [ ] Confirm managed Supabase staging project, database role separation, private storage bucket, and Auth project.
-- [ ] Confirm Gmail test mailbox/label and LLM provider are approved for the test data.
-- [ ] Record the operator, date/time, browser/device, and any environment-specific limits.
+For each run, record:
 
-Evidence:
-- Deployed URL:
-- Commit SHA:
-- Supabase staging project reference (non-secret identifier only):
-- Operator/date:
-- Test mailbox/label:
+- Environment and dashboard URL:
+- Source branch / deployed commit SHA:
+- Run date and time (include timezone):
+- Presenter and role:
+- Technical owner:
+- Evidence location (approved, access-controlled):
+- Overall result: Not started / Pass / Pass with exceptions / Blocked
 
-## 2. Core demo walkthrough
+Do not place secrets, session cookies, private email content, or sensitive personal information in evidence.
 
-- [ ] Sign in with a named test account and verify its assigned role.
-- [ ] Open the Overview, Opportunities, Grant pipeline, Applications, and Reports areas.
-- [ ] Search/filter/paginate opportunities; open a grant profile and inspect requirements and source-document metadata.
-- [ ] Exercise the nine lifecycle stages using approved test records. Confirm sequential movement, required gates, role boundaries, and stale-version conflicts.
-- [ ] Create an application for a grant/cycle; verify duplicate grant-cycle creation is rejected.
-- [ ] Mark a test application submitted only after the test submission event is simulated and recorded.
-- [ ] Record an approved decision with award amount; verify denied decisions do not carry an award.
-- [ ] Record one or more receipts; verify cumulative receipts never exceed the award and outstanding balance is correct.
-- [ ] Inspect audit history for opportunity, application, decision, and receipt changes once the audit migration is merged and applied.
-- [ ] Export a report and verify amounts, dates, and spreadsheet-safe text.
+## P0 — Demo environment and data safety
 
-## 3. Ingestion acceptance
+- [ ] Demo environment is identified and is separate from production data.
+- [ ] Environment owner confirms the database and storage targets.
+- [ ] Presenter account is provisioned with the intended role; role access is tested.
+- [ ] No real child, family, applicant, donor, or confidential funder information is exposed.
+- [ ] Every synthetic record is visibly marked **DEMO — SYNTHETIC**.
+- [ ] Synthetic funders, opportunities, deadlines, applications, awards, decisions, and receipts are not represented as real.
+- [ ] Demo data is internally consistent: application cycles, submitted dates, decisions, award amounts, and receipts agree.
+- [ ] Receipt examples belong to approved/funded applications and aggregate receipts do not exceed the award.
+- [ ] No reset or cleanup command can target a shared or production database.
+- [ ] A safe fallback (approved screenshots or offline walkthrough) is available.
 
-- [ ] Seed at least five approved synthetic messages in the test Gmail label.
-- [ ] Invoke the staging worker/Cron and record attempted, processed, and failed counts.
-- [ ] Verify raw email and attachments are stored in the private staging bucket.
-- [ ] Verify extraction results are grounded in the source, validated, and visible in the dashboard.
-- [ ] Replay the same message and verify it does not create duplicate opportunities or duplicate attachments.
-- [ ] Simulate a transient provider/storage failure; verify retry scheduling and that another message can still progress.
-- [ ] Verify a repeated failure reaches dead-letter state and an administrator can retry it after the root cause is fixed.
-- [ ] Verify the Ingestion activity summary shows pending, processing, failed, dead-letter, and last successful run values.
+**Evidence:** environment identifier, sanitized account/role confirmation, data review, and approved screenshot set.
 
-The repository's default batch configuration is five messages per invocation with a 240-second between-message time budget. The current Vercel configuration is daily; the hosting scheduler must be configured and capacity verified before a backlog-drain claim is made. An in-flight provider call is not preempted by the batch time budget.
+## P0 — Foundation walkthrough
 
-## 4. Security and access acceptance
+Use [the Foundation demo walkthrough](foundation-demo-guide.md).
 
-- [ ] Viewer can read permitted data but cannot mutate opportunities, pipeline stages, applications, decisions, receipts, tasks, roles, or ingestion runs.
-- [ ] Contributor can perform only contributor-authorized operations.
-- [ ] Grant Writer can perform grant-writer operations but cannot administer roles or retry ingestion.
-- [ ] Admin-only role management and ingestion retry reject all other roles.
-- [ ] Unauthenticated requests to protected endpoints return 401.
-- [ ] Confirm cookies are HttpOnly, Secure in staging HTTPS, SameSite=Strict, and scoped to /api.
-- [ ] Confirm deployed CSP and security headers in browser DevTools and HTTP response headers.
-- [ ] Confirm Supabase RLS/table grants and private storage policies from the Supabase project.
-- [ ] Confirm MFA, password policy, auth rate limits, exact redirect allow-list, and secret storage in the provider dashboards.
-- [ ] Record results without copying tokens, keys, personal data, or raw email content into evidence.
+- [ ] Presenter can explain the Foundation problem and intended value in one minute.
+- [ ] Overview loads and the presenter can identify the main dashboard areas.
+- [ ] Opportunities list search, filters, pagination, and detail view work.
+- [ ] Presenter can explain source verification and the limits of source-document filename display.
+- [ ] Grant pipeline displays the lifecycle stages and relevant counts/filters.
+- [ ] Presenter can show a prepared opportunity at the intended stage.
+- [ ] Application record and preparation status are visible.
+- [ ] Submitted status is explained accurately: it records the team's action and does not transmit the application.
+- [ ] Award decision and awarded amount are shown only with a valid prepared record.
+- [ ] Receipt example, if shown, passes application/award/amount/date integrity checks.
+- [ ] Tasks, audit history, or portfolio reporting are demonstrated only where the presenter role has access.
+- [ ] CSV export is tested if it is part of the walkthrough.
+- [ ] Presenter does not describe unapproved Grant Setup, Grant Activation, or Stewardship gates as Foundation policy.
+- [ ] Walkthrough completes within the agreed meeting time.
+- [ ] Presenter can answer or safely defer questions about limitations and unverified integrations.
 
-## 5. Backup and recovery drill
+**Evidence:** dated screenshots or a rehearsal record, test record identifiers (synthetic only), and issue list.
 
-Run only against an isolated disposable restore target, never against production.
+## P1 — Application and workflow smoke checks
 
-- [ ] Confirm managed Supabase backup/PITR coverage, retention, encryption, and restore permissions.
-- [ ] Take a timestamped PostgreSQL backup and record its SHA-256 hash.
-- [ ] Restore into a new isolated database using the operations runbook.
-- [ ] Apply/verify schema migrations, grants, and RLS; run migration validation and application tests.
-- [ ] Restore the private object-storage bucket separately; verify representative object keys and metadata.
-- [ ] Verify database document references resolve to restored objects.
-- [ ] Record actual recovery time and the latest recoverable data timestamp.
-- [ ] Confirm the restore is isolated and no production traffic or credentials were redirected.
+- [ ] Sign-in and sign-out work with the demo account.
+- [ ] Viewer cannot perform write actions.
+- [ ] Contributor, Grant Writer, and Admin permissions match the approved demo role matrix.
+- [ ] Opportunity detail and pipeline navigation work.
+- [ ] A permitted transition succeeds with valid data.
+- [ ] An invalid or unauthorized transition is rejected with a useful message.
+- [ ] Application creation/update works with a disposable demo record.
+- [ ] Submitted application requires the appropriate submission date/state.
+- [ ] Award decision requires a submitted application and valid award amount when approved.
+- [ ] Receipt creation rejects invalid dates, unsupported application states, and totals exceeding the award.
+- [ ] Audit history is visible to the intended role and shows the expected event.
+- [ ] Portfolio report filters and CSV output are consistent with the prepared records.
 
-Recovery evidence:
-- Backup timestamp:
-- Backup checksum:
-- Restore start/end:
-- Observed RTO:
-- Observed RPO / latest recovered data timestamp:
-- Object-storage restore evidence:
-- Issues and follow-up owner:
+**Evidence:** test results and sanitized screenshots/API responses. Do not use production records to test mutations.
 
-Do not state an RPO or RTO until this drill has measured it and the Foundation has approved the target.
+## P1 — Ingestion demonstration (separate from core walkthrough)
 
-## 6. Observability and incident response
+- [ ] Gmail OAuth and label access are confirmed by the authorized integration owner.
+- [ ] The live provider acceptance run has been completed with an approved test mailbox/message set.
+- [ ] The configured batch size and time budget are recorded.
+- [ ] The scheduled invocation frequency and host runtime limits are verified in the actual hosting environment.
+- [ ] Each test message has a traceable ingestion run result.
+- [ ] Extraction output is compared with source notice facts.
+- [ ] Attachment storage is private and expected objects are present.
+- [ ] Retry and dead-letter behavior are exercised with controlled test failures.
+- [ ] Backlog monitoring and operator escalation are documented.
 
-- [ ] Verify /api/health returns success only when the application can reach its database.
-- [ ] Verify ingestion run counts and last successful run in the dashboard.
-- [ ] Verify logs contain request/run identifiers and useful error categories without passwords, tokens, raw email bodies, or attachment contents.
-- [ ] Identify the operator who owns failed/dead-letter triage and the escalation channel.
-- [ ] Rehearse stopping the scheduled worker, preserving evidence, fixing the root cause, and safely resuming processing.
-- [ ] Confirm a rollback path for the application and a separate backward-compatible database migration plan.
+**Important:** repository configuration currently specifies a daily Vercel Cron schedule at 07:00 UTC. The ingestion endpoint supports a bounded batch (default up to five messages and a 240-second time budget), but repository configuration alone does not prove the schedule is deployed or active. Do not claim live ingestion acceptance until it has been run and evidenced.
 
-## 7. Demo sign-off
+## P1 — Hosting and operational readiness
 
-- [ ] All critical walkthrough items pass on the same recorded staging commit.
-- [ ] No open P0 security, data-integrity, ingestion, or lifecycle defect remains.
-- [ ] All known limitations are listed and approved for the demo.
-- [ ] Recovery drill evidence is attached or the untested recovery limitation is explicitly disclosed.
-- [ ] Demo owner and Foundation decision owner approve the evidence record.
+- [ ] Hosting platform decision is recorded by the project owner.
+- [ ] Staging is deployed separately from production.
+- [ ] Deployed commit SHA matches the reviewed source commit.
+- [ ] Required environment variables are configured without exposing their values.
+- [ ] Supabase Cloud project, database pooler, Auth, and private storage settings are verified.
+- [ ] Health endpoint responds successfully.
+- [ ] Browser console and network panel show no blocking CSP/CORS/authentication errors.
+- [ ] Effective response security headers are checked on the deployed dashboard and API.
+- [ ] Scheduled ingestion is enabled only after the scheduler and runtime limits are verified.
+- [ ] Logs, failure visibility, restart behavior, and escalation ownership are tested.
+- [ ] Database backup coverage and private object-storage backup coverage are confirmed separately.
 
-| Area | Result (Pass/Fail/Not tested) | Evidence link | Owner | Follow-up |
-| --- | --- | --- | --- | --- |
-| Build and environment | | | | |
-| Core walkthrough | | | | |
-| Ingestion | | | | |
-| Security/access | | | | |
-| Backup/restore | | | | |
-| Observability | | | | |
+**Important:** Vercel configuration exists in the repository. Coolify has been discussed as a possible alternative, but no hosting decision or deployment should be inferred from this checklist.
+
+## P1 — Recovery and rollback
+
+- [ ] Database backup procedure and retention are confirmed with the Supabase project owner.
+- [ ] Object-storage backup/restore procedure is confirmed separately from PostgreSQL backup.
+- [ ] A restore has been performed into an isolated disposable target.
+- [ ] Restored schema/migrations, grants, RLS, representative records, and storage references are verified.
+- [ ] Application smoke tests pass against the isolated restore.
+- [ ] Recovery owner, escalation route, RPO, and RTO are documented.
+- [ ] Rollback procedure is understood by the deployment owner.
+- [ ] Scheduled ingestion can be paused in the hosting environment and verified stopped.
+
+**Do not mark recovery complete based only on the existence of a written backup command. A successful isolated restore is required.**
+
+## P2 — Foundation policy and sign-off
+
+- [ ] Foundation decision owner is identified.
+- [ ] Nine-stage lifecycle and allowed paths are confirmed.
+- [ ] Grant Setup requirements are approved.
+- [ ] Grant Activation requirements are approved.
+- [ ] Stewardship and closeout expectations are approved.
+- [ ] Role and approval authority matrix is approved.
+- [ ] Exception and backward-transition policy is approved.
+- [ ] Audit/evidence expectations are approved.
+- [ ] Outstanding decisions are assigned owners and due dates.
+
+See [Grant lifecycle requirements review](grant-lifecycle-requirements-review.md). That document is a proposal until the Foundation records approval.
+
+## Final demo decision
+
+- [ ] **Ready:** all P0 items pass and no unresolved issue would mislead the audience or expose data.
+- [ ] **Ready with exceptions:** P0 items pass; each exception is documented and the presenter has an approved fallback.
+- [ ] **Blocked:** any P0 safety, access, or core walkthrough item fails.
+
+**Decision:**  
+**Decision owner:**  
+**Date/time:**  
+**Environment / commit SHA:**  
+**Exceptions and fallback:**  
+**Evidence location:**  
+**Follow-up owner and due date:**
+
+A successful presentation is not proof of production readiness. Record staging, ingestion, security, backup/restore, and policy acceptance separately.

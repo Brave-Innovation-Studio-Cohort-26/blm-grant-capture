@@ -83,3 +83,17 @@ Check the browser Network panel for the actual document response and the Console
 ## Access and incident reporting
 
 Request role changes from a workspace administrator. Do not share passwords, session cookies, API keys, or credentials in screenshots or support requests. Report suspected exposure promptly through the organization's approved security contact.
+
+
+## LLM extraction provenance and source retention
+
+Each extraction attempt records a UUID, Gmail message ID, outcome, provider/model, versioned prompt identifier, timestamps, opportunity count, and SHA-256 hashes for the exact serialized model request, system prompt, and parser hints. The exact request snapshot includes email and attachment text and is therefore sensitive organizational content.
+
+- The snapshot is written to the existing configured Supabase S3-compatible Storage bucket under `extraction-runs/`; the bucket must be private, with access limited to the worker credentials and approved administrators. Do not use a public bucket or public object URLs.
+- PostgreSQL stores provenance metadata and the private object key, not the request body. The dashboard API role receives no grants on the extraction-run table.
+- Snapshot retention defaults to 30 days and is configurable with `EXTRACTION_SNAPSHOT_RETENTION_DAYS` (1–365 days). The scheduled ingestion batch purges expired snapshot objects and clears their object keys while retaining hashes and run metadata.
+- Purge failures are logged by run ID and exception class only; the object key remains so the next cleanup pass can retry. A cleanup pass processes at most 100 objects per batch.
+- Provider retry/error logs must not include prompt text, provider response bodies, or exception messages. The extraction run records exception class only.
+- Source email and attachment records have their own existing retention obligations; this extraction snapshot policy does not delete the original ingestion objects or opportunity documents.
+
+Before enabling this workflow in a hosted environment, verify the Storage bucket is private, the worker's S3 credentials are least-privilege, the migration has been applied, and the retention setting matches the Foundation's approved data-retention policy. The 30-day default is an implementation default, not a substitute for organizational approval. Snapshots are not currently encrypted separately from the bucket's platform-level controls, and there is no staff-facing replay UI.

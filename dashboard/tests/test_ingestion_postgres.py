@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, delete
 from sqlalchemy.orm import sessionmaker
 
 from app.db.models import IngestionRun
-from app.orchestration.process_scheduled_message import _claim, _finish
+from app.orchestration.process_scheduled_message import _claim, _completed_ids, _finish
 from app.orchestration.retry_policy import MAX_ATTEMPTS
 
 
@@ -109,6 +109,32 @@ class PostgresIngestionRetryTests(unittest.TestCase):
         run = self._run()
         self.assertEqual(run.status, "dead_letter")
         self.assertEqual(run.attempts, MAX_ATTEMPTS)
+
+    def test_running_the_same_ingestion_twice_creates_no_second_run(self):
+        """A completed Gmail ID is skipped on the second scheduler invocation."""
+        self._insert_run(status="pending")
+
+        # First invocation claims and completes the message.
+        self.assertTrue(_claim(self.session_factory, self.message_id))
+        _finish(self.session_factory, self.message_id, "processed", count=2)
+
+        first_run = self._run()
+        self.assertEqual(first_run.status, "processed")
+        self.assertEqual(first_run.attempts, 1)
+        self.assertEqual(first_run.opportunity_count, 2)
+        self.assertIsNotNone(first_run.processed_at)
+
+        # Second invocation sees the durable completion marker and cannot claim it.
+        self.assertEqual(
+            _completed_ids(self.session_factory, [self.message_id]),
+            {self.message_id},
+        )
+        self.assertFalse(_claim(self.session_factory, self.message_id))
+
+        second_run = self._run()
+        self.assertEqual(second_run.status, "processed")
+        self.assertEqual(second_run.attempts, 1)
+        self.assertEqual(second_run.opportunity_count, 2)
 
     def test_concurrent_workers_only_claim_once(self):
         self._insert_run(status="pending")

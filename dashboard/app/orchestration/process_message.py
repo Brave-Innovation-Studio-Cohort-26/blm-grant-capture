@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import update
 from sqlalchemy.orm import Session, sessionmaker
@@ -82,6 +82,7 @@ def process_message(
                 status="started",
                 input_sha256=snapshot.input_sha256,
                 input_storage_key=storage_key,
+                expires_at=datetime.now(timezone.utc) + timedelta(days=get_settings().extraction_snapshot_retention_days),
                 system_prompt_sha256=snapshot.system_prompt_sha256,
                 parser_hints_sha256=snapshot.parser_hints_sha256,
                 prompt_version=PROMPT_VERSION,

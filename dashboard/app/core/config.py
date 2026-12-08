@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     ollama_model: str = "llama3.1:8b"
     ollama_context: int = 32768
     ollama_timeout: int = 1800
+    extraction_snapshot_retention_days: int = Field(default=30, ge=1, le=365)
 
     supabase_storage_bucket: str | None = None
     supabase_s3_endpoint: str | None = None

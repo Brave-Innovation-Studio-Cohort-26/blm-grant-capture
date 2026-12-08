@@ -15,6 +15,7 @@ from app.ingestion import gmail_client
 from app.ingestion.storage import get_storage
 from app.orchestration.ingest_message import ingest_message
 from app.orchestration.process_message import process_message
+from app.extraction.snapshot_retention import purge_expired_snapshots
 from app.orchestration.retry_policy import MAX_ATTEMPTS, failure_schedule
 
 log = logging.getLogger(__name__)
@@ -236,6 +237,14 @@ def run_batch() -> dict[str, str | int]:
         results.extend(page_results)
         if not page_token:
             break
+
+    try:
+        purged = purge_expired_snapshots(session_factory, get_storage(), limit=100)
+        if purged:
+            log.info("purged %d expired extraction snapshots", purged)
+    except Exception as error:
+        # Retention cleanup must not fail or delay the ingestion batch.
+        log.error("extraction snapshot cleanup failed (%s)", type(error).__name__)
 
     processed = sum(result.get("status") == "processed" for result in results)
     failed = sum(result.get("status") == "failed" for result in results)

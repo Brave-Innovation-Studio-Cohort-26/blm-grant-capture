@@ -146,7 +146,7 @@ def process_message(
                 error_type=type(error).__name__,
             )
         except Exception:
-            log.exception("could not persist extraction failure for run %s", run_id)
+            log.error("could not persist extraction failure for run %s", run_id)
         # Never log exception messages: provider/storage exceptions can echo
         # prompts, response bodies, URLs, or credentials.
         log.error("extraction run %s failed (%s)", run_id, type(error).__name__)

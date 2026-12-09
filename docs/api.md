@@ -1,6 +1,6 @@
 # API guide
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; no release version is declared) | Audience: API integrators and backend developers | Owner: API maintainer (individual/contact to be designated).
+> **Document control** — Last verified: 2026-12-09 | Applicable revision: `ez-v2-review` (repository source branch; no release version is declared) | Audience: API integrators and backend developers | Owner: API maintainer (individual/contact to be designated).
 
 FastAPI exposes interactive documentation at `/docs` and OpenAPI JSON at `/openapi.json` when the service is running.
 
@@ -207,7 +207,7 @@ All entries below require an authenticated user session unless stated otherwise.
 - `GET /api/ingestion-runs?limit=20` lists recent runs for an authenticated user.
 - `POST /api/ingestion-runs/{message_id}/retry` requires admin role and only accepts `failed` or `dead_letter` runs.
 - `GET /api/pipeline/roles` and `POST /api/pipeline/roles` provide admin-only role administration.
-- `GET /api/cron/ingest` requires a bearer cron secret and processes at most one message.
+- `GET /api/cron/ingest` requires a bearer cron secret and processes a bounded batch (default up to 5 eligible messages, subject to the configured time budget).
 
 Common responses:
 

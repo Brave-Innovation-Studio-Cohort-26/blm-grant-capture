@@ -121,7 +121,7 @@ The frontend in `dashboard/public` renders the dashboard as a static interface t
 The complete workflow looks like this:
 
 1. Email arrives in Gmail and is labeled for processing
-2. The configured Vercel Cron schedule requests one-message ingestion (current repository schedule: 07:00 UTC daily; hosted schedule activation is deployment-dependent)
+2. The configured Vercel Cron schedule requests a bounded batch (default up to 5 eligible messages per invocation; current repository schedule: 07:00 UTC daily; hosted schedule activation is deployment-dependent)
 3. Message is claimed and stored
 4. Attachments are saved and parsed
 5. Source text is enriched and sent to the LLM

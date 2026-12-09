@@ -1,6 +1,6 @@
 # Architecture
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; no release version is declared) | Audience: developers and technical reviewers | Owner: application/technical owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-12-09 | Applicable revision: `ez-v2-review` (repository source branch; no release version is declared) | Audience: developers and technical reviewers | Owner: application/technical owner (individual/contact to be designated).
 
 ```mermaid
 flowchart LR
@@ -46,4 +46,4 @@ flowchart LR
 
 ## Reliability notes
 
-The retry policy starts at 60 seconds and doubles, with a one-hour cap. The current five-attempt limit means a failed run retries after 60, 120, 240, and 480 seconds; it moves to `dead_letter` after the fifth failed attempt. Each worker invocation processes up to `GMAIL_BATCH_SIZE` messages (default 5) and stops starting new messages after `GMAIL_BATCH_TIME_BUDGET_SECONDS` (default 240 seconds). The current repository schedule remains daily at 07:00 UTC, so the default configured ceiling is 5 messages/day until the hosting schedule is increased. One in-flight message is not preempted when the time budget expires; provider request timeouts and the host's hard execution limit still apply. Schedule activation and actual deployment capacity must be verified in the hosting environment. Schedule activation and actual deployment capacity must be verified in the hosting environment.
+The retry policy starts at 60 seconds and doubles, with a one-hour cap. The current five-attempt limit means a failed run retries after 60, 120, 240, and 480 seconds; it moves to `dead_letter` after the fifth failed attempt. Each worker invocation processes up to `GMAIL_BATCH_SIZE` messages (default 5) and stops starting new messages after `GMAIL_BATCH_TIME_BUDGET_SECONDS` (default 240 seconds). The current repository schedule remains daily at 07:00 UTC, so the default configured ceiling is 5 messages/day until the hosting schedule is increased. One in-flight message is not preempted when the time budget expires; provider request timeouts and the host's hard execution limit still apply. Schedule activation and actual deployment capacity must be verified in the hosting environment.

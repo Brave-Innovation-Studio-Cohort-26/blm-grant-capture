@@ -1,4 +1,4 @@
-"""Claim and process at most one Gmail message per scheduled invocation."""
+"""Claim and process a bounded Gmail batch per scheduled invocation."""
 
 from __future__ import annotations
 

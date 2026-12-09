@@ -42,7 +42,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(grant_imports.router, prefix="/api")
     app.include_router(applications.router, prefix="/api")
     app.include_router(reports.router, prefix="/api")
-    app.mount("/", StaticFiles(directory=PUBLIC_DIR, html=True), name="public")
+    # Locally and in Docker the API serves the dashboard's static files itself.
+    # On Vercel, public/ is served by the CDN and is not bundled into the
+    # Python function, so mounting it there would crash the function on start.
+    if PUBLIC_DIR.is_dir():
+        app.mount("/", StaticFiles(directory=PUBLIC_DIR, html=True), name="public")
     return app
 
 

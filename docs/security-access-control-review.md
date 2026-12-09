@@ -1,8 +1,8 @@
 # Security and access-control verification
 
-> **Document control** — Last verified: 2026-11-30 | Applicable revision: current source (no live deployment verification) | Audience: security reviewers and service administrators | Owner: security/service owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-12-09 | Applicable revision: current source (no live deployment verification) | Audience: security reviewers and service administrators | Owner: security/service owner (individual/contact to be designated).
 
-Audit target: `ez-v2-review` (original code-review baseline `dc25b3cf348db846945ab8d618d30ae0dbf489fe`; documentation/configuration reconciliation checked against `851b648`).
+Audit target: `ez-v2-review` at `5677272f336437547401b9a40ad292659c432b27` (reviewed 2026-12-09). The original code-review baseline is retained in repository history; claims below were rechecked against the current source where noted.
 This is a code/configuration review, not a penetration test or hosted-provider certification.
 
 ## Verified controls
@@ -18,7 +18,7 @@ This is a code/configuration review, not a penetration test or hosted-provider c
 
 ## Configured response-header behavior
 
-At source revision `851b648`, the FastAPI `SecurityHeadersMiddleware` adds baseline browser response headers and disables caching for API responses. It does **not** add a Content-Security-Policy. Separately, `dashboard/vercel.json` declares a CSP for Vercel responses:
+At the audited revision, the FastAPI `SecurityHeadersMiddleware` adds baseline browser response headers and disables caching for API responses. It does **not** add a Content-Security-Policy. Separately, `dashboard/vercel.json` declares a CSP for Vercel responses:
 
 ```text
 default-src 'self';
@@ -48,7 +48,7 @@ To verify a deployment, inspect both the dashboard and API response headers (for
 
 ## Findings and follow-up
 
-1. **High — source branch protection needs rechecking.** The original GitHub branch query reported `protected: false`, protection disabled, and no required status checks for `ez-v2-review`; this branch setting was not rechecked against the hosting service on 2026-11-17. Repository admin should verify current settings and, if still unprotected, enable PR-only changes, require the Tests workflow, require at least one approval (if team size permits), dismiss stale approvals, and restrict force-push/deletion.
+1. **High — branch protection remains unverified.** A fresh GitHub API read of `ez-v2-review` protection settings was denied to the connected integration (HTTP 403), so the earlier 2026-11-17 report that protection was disabled cannot be treated as current evidence. A repository administrator must inspect the live settings and, if needed, require PR-only changes, the Tests workflow, an approval where team size permits, dismissal of stale approvals, and restrictions on force-push/deletion.
 2. **Medium — hosted Supabase RLS not verified.** Application-level role checks and separate DB credentials are visible in code, but live table grants/RLS policies and storage bucket policies require Supabase project access and must be inspected in the hosted environment.
 3. **Medium — deployment secrets/config not verified.** Confirm production `AUTH_COOKIE_SECURE=true`, strong `CRON_SECRET`, exact `CORS_ORIGINS`, least-privilege API/worker DB credentials, and no service-role key in browser variables.
 4. **Medium — hosted Auth policy remains unverified.** Confirm Supabase Auth MFA assurance policy, password policy, breached-password protection where available, and abuse/rate limits for login. The repository implements the TOTP flow and AAL2 check but cannot verify that production accounts are enrolled or the deployed Supabase project has the intended policy.
@@ -75,3 +75,28 @@ This matrix is derived from current API checks, not a Foundation-approved policy
 - Manual verification exercises Viewer, Contributor, Grant Writer and Admin accounts against every write endpoint.
 - Manual staging verification enrolls a TOTP factor, proves AAL1 role management is denied, proves AAL2 role management succeeds, and tests concurrent final-admin demotion/removal attempts.
 - Deployment owner inspects dashboard and API headers, including the CSP and conflicting Referrer-Policy values, and records browser-console compatibility results.
+
+
+## Re-verification record — 2026-12-09
+
+The following repository evidence was rechecked against `ez-v2-review` at `5677272f336437547401b9a40ad292659c432b27`:
+
+- `dashboard/app/api/auth.py`: Supabase Auth requests use HTTPS outside localhost; session cookies are HttpOnly, SameSite=Strict, scoped to `/api`, and require Secure cookies outside localhost. Session assurance is derived from the Supabase-validated access-token claim.
+- `dashboard/app/core/security.py`: the ASGI middleware sets nosniff, frame denial, no-referrer, Permissions-Policy, and same-origin opener policy; API responses receive no-store/no-cache. It does not set CSP.
+- `dashboard/tests/test_access_control_matrix.py`: regression tests exercise contributor and grant-writer application gates and the pipeline minimum-role matrix, including missing and unknown roles.
+- `dashboard/vercel.json`: the separately configured CSP and response headers remain deployment configuration; repository inspection cannot establish the effective hosted response.
+- `dashboard/supabase/migrations/20261130_auth_role_hardening.sql`: the migration is present in the audited tree. Its presence does not prove it has been applied to the hosted Supabase project.
+
+The GitHub API denied the connected integration access to the branch-protection endpoint (HTTP 403). Consequently, this review does not claim branch protection is enabled or disabled. No live Supabase project, production secrets, hosted response headers, or authenticated multi-role staging environment was available for this re-verification.
+
+### Evidence classification
+
+| Area | Repository evidence | External verification still required |
+| --- | --- | --- |
+| Authentication/session handling | Auth implementation and regression tests | Hosted Supabase Auth settings and real account/session checks |
+| API role enforcement | Role matrix tests and API authorization helpers | Manual tests against deployed endpoints with separate accounts |
+| Database privilege boundary | Schema and hardening migration | Applied migration, live RLS, grants, and storage policies |
+| Browser security headers | FastAPI middleware and Vercel config | Effective deployed headers and browser CSP console |
+| Branch protection | Not readable by connected integration | Repository administrator confirmation |
+
+This re-verification is not a penetration test, independent security assessment, or production sign-off.

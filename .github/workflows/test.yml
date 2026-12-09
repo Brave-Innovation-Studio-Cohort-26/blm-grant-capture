@@ -42,7 +42,7 @@ jobs:
       - name: Install Python dependencies
         working-directory: dashboard
         run: python -m pip install -r requirements.txt
-      - name: Validate Markdown links and document metadata
+      - name: Validate Markdown links, metadata, and freshness
         run: python dashboard/scripts/check_docs.py
       - name: Validate documented API routes against FastAPI OpenAPI
         run: python dashboard/scripts/check_api_docs.py

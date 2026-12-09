@@ -286,8 +286,21 @@
   <section><h3 class="ts-title">Documents</h3><ul id="detail-documents" class="detail-list"></ul></section>
   <div class="dialog-actions"><button class="btn btn-outline detail-close" type="button">Close</button></div>
 </dialog>
+<dialog id="set-password-dialog" class="form-dialog" aria-labelledby="set-password-title">
+  <form id="set-password-form">
+    <div><p class="ts-overline">ACCOUNT</p><h2 class="ts-title-lg" id="set-password-title">Set your password</h2>
+      <p class="ts-small" id="set-password-intro">Choose a password to finish setting up your account.</p></div>
+    <label for="set-password-new">New password</label>
+    <input id="set-password-new" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+    <label for="set-password-confirm">Confirm password</label>
+    <input id="set-password-confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+    <p class="ts-small">At least 8 characters.</p>
+    <p class="ts-small" id="set-password-feedback" role="alert"></p>
+    <div class="dialog-actions"><button class="btn btn-primary" id="set-password-submit" type="submit">Save password and sign in</button></div>
+  </form>
+</dialog>
 <output id="toast" class="toast" aria-live="polite"></output>
-<script src="live-app.js?v=pipeline-stage-filter"></script>
+<script src="live-app.js?v=set-password-link"></script>
 <script src="grant-lifecycle.js"></script>
 <script src="pipeline.js?v=pipeline-stage-navigation"></script>
 </body>

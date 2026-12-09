@@ -34,6 +34,18 @@ class AuthUserResponse(BaseModel):
     aal: str = "aal1"
 
 
+class PasswordAcceptRequest(BaseModel):
+    """One-time tokens from a Supabase invite or recovery link plus the new password."""
+
+    access_token: str = Field(min_length=20, max_length=8192)
+    refresh_token: str = Field(min_length=1, max_length=1024)
+    password: str = Field(min_length=8, max_length=72)
+
+
+class PasswordRecoverRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
 class MfaEnrollRequest(BaseModel):
     friendly_name: str = Field(default="Grant Capture", min_length=1, max_length=100)
 
@@ -284,6 +296,57 @@ def login(
         email=user.get("email"),
         aal=_assurance_level(access_token),
     )
+
+
+@router.post("/password/accept")
+def accept_password(
+    body: PasswordAcceptRequest,
+    request: Request,
+    response: Response,
+) -> AuthUserResponse:
+    """Set a password from an invite or recovery link, then start a normal session.
+
+    Supabase puts one-time session tokens in the link's URL fragment. The browser
+    sends them here once; they are used to set the password and are never stored.
+    """
+    try:
+        updated = _auth_request(
+            "user",
+            method="PUT",
+            payload={"password": body.password},
+            access_token=body.access_token,
+        )
+    except AuthRejected as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "This link has expired or was already used, or the password was not "
+                "accepted. Ask an admin for a new invite, or request a new reset link."
+            ),
+        ) from error
+    email = updated.get("email")
+    if not isinstance(email, str) or not email:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Supabase Auth returned an incomplete user profile.",
+        )
+    # Sign in with the new password so the session comes from the normal login
+    # flow (and its cookies), not from the tokens that travelled in the link.
+    return login(LoginRequest(email=email, password=body.password), request, response)
+
+
+@router.post("/password/recover", status_code=status.HTTP_202_ACCEPTED)
+def recover_password(body: PasswordRecoverRequest) -> dict[str, str]:
+    """Ask Supabase to email a password reset link.
+
+    Always answers the same way so the endpoint cannot be used to discover which
+    email addresses have accounts.
+    """
+    try:
+        _auth_request("recover", payload={"email": body.email.strip()})
+    except AuthRejected:
+        pass
+    return {"status": "If that address has an account, a reset link is on its way."}
 
 
 @router.get("/me")

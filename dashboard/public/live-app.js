@@ -551,7 +551,12 @@
   });
 
   $("#api-mfa-enroll").addEventListener("click", async function () {
+    var button = this;
     var feedback = $("#api-mfa-feedback");
+    // Ignore repeat clicks while a request is in flight: a second enrollment
+    // started in parallel collides with the first one's name in Supabase.
+    if (button.disabled) return;
+    button.disabled = true;
     feedback.textContent = "";
     try {
       var response = await fetch(apiBase + "/auth/mfa/enroll", {
@@ -578,6 +583,8 @@
       feedback.textContent = error instanceof TypeError
         ? "Could not reach the authenticator service."
         : error.message;
+    } finally {
+      button.disabled = false;
     }
   });
 

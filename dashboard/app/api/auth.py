@@ -6,7 +6,7 @@ import base64
 import json
 import logging
 from typing import Annotated, Any
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 from uuid import UUID
 
 import httpx
@@ -346,17 +346,54 @@ def mfa_status(user: AuthenticatedUser, request: Request) -> dict:
     return {"aal": user["aal"], "factors": _totp_factors(access_token)}
 
 
+def _qr_code_data_url(qr_code: object) -> str | None:
+    """Return the enrollment QR code as an SVG data URL.
+
+    The Supabase Auth REST API returns the QR code as raw SVG markup; only the
+    supabase-js client adds the ``data:image/svg+xml`` prefix. Accept both so
+    the dashboard can show it in an <img> tag.
+    """
+    if not isinstance(qr_code, str):
+        return None
+    if qr_code.startswith("data:image/svg+xml"):
+        return qr_code
+    markup = qr_code.lstrip()
+    if markup.startswith("<svg") or (markup.startswith("<?xml") and "<svg" in markup):
+        return "data:image/svg+xml;charset=utf-8," + quote(markup, safe="")
+    return None
+
+
+def _remove_unfinished_totp_factors(access_token: str) -> None:
+    """Delete TOTP factors that were started but never verified.
+
+    An abandoned enrollment keeps its friendly name, so a new attempt with the
+    same name is rejected (mfa_factor_name_conflict). Verified factors are
+    never touched.
+    """
+    for factor in _totp_factors(access_token):
+        if factor["status"] == "verified":
+            continue
+        try:
+            _auth_request(
+                f"factors/{factor['id']}", method="DELETE", access_token=access_token
+            )
+        except AuthRejected:
+            log.warning("Could not remove an unfinished MFA enrollment.")
+
+
 @router.post("/mfa/enroll")
 def enroll_mfa(
     body: MfaEnrollRequest,
     request: Request,
     _: AuthenticatedUser,
 ) -> dict:
+    access_token = _access_token(request)
+    _remove_unfinished_totp_factors(access_token)
     try:
         result = _auth_request(
             "factors",
             payload={"factor_type": "totp", "friendly_name": body.friendly_name},
-            access_token=_access_token(request),
+            access_token=access_token,
         )
     except AuthRejected as error:
         raise HTTPException(
@@ -365,11 +402,11 @@ def enroll_mfa(
         ) from error
     totp = result.get("totp")
     factor_id = result.get("id")
+    qr_code = _qr_code_data_url(totp.get("qr_code") if isinstance(totp, dict) else None)
     if (
         not isinstance(factor_id, str)
         or not isinstance(totp, dict)
-        or not isinstance(totp.get("qr_code"), str)
-        or not totp["qr_code"].startswith("data:image/svg+xml")
+        or qr_code is None
         or not isinstance(totp.get("secret"), str)
     ):
         raise HTTPException(
@@ -378,7 +415,7 @@ def enroll_mfa(
         )
     return {
         "factor_id": factor_id,
-        "qr_code": totp["qr_code"],
+        "qr_code": qr_code,
         "secret": totp["secret"],
     }
 

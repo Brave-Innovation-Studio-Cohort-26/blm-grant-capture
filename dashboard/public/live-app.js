@@ -279,13 +279,18 @@
       state.innerHTML = "<p>" + esc(apiError) + (apiBase ? '</p><form id="api-signin" class="api-signin">'
         + '<label for="api-email">Email</label><input id="api-email" name="email" type="email" autocomplete="username" required>'
         + '<label for="api-password">Password</label><input id="api-password" name="password" type="password" autocomplete="current-password" required>'
-        + '<button class="btn btn-primary" type="submit">Sign in</button></form>' : "</p>")
+        + '<button class="btn btn-primary" type="submit">Sign in</button>'
+        + '<button class="btn btn-outline" id="api-forgot-password" type="button">Forgot password?</button></form>' : "</p>")
         + ' <button class="btn btn-outline" id="api-retry" type="button">Retry</button>';
       var signInForm = $("#api-signin");
       if (signInForm) signInForm.addEventListener("submit", function (event) {
         event.preventDefault();
         var form = new FormData(event.currentTarget);
         void signIn(form.get("email"), form.get("password"));
+      });
+      var forgotButton = $("#api-forgot-password");
+      if (forgotButton) forgotButton.addEventListener("click", function () {
+        void requestPasswordReset($("#api-email").value, forgotButton);
       });
       $("#api-retry").addEventListener("click", function () { void loadOpportunities(); });
       return;
@@ -745,5 +750,117 @@
     }
   });
 
-  void loadOpportunities();
+  // Invite and password-reset emails from Supabase Auth land here with one-time
+  // tokens (or an error) in the URL fragment. Read them once, then remove them
+  // from the address bar and history so they are not bookmarked or shared.
+  var pendingAuthLink = null;
+
+  function readAuthLink() {
+    var hash = window.location.hash.replace(/^#/, "");
+    if (!hash || hash.indexOf("=") === -1) return null;
+    var params = new URLSearchParams(hash);
+    var linkType = params.get("type");
+    var error = params.get("error_description") || params.get("error");
+    if (!error && !(params.get("access_token") && (linkType === "invite" || linkType === "recovery"))) {
+      return null;
+    }
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (error) return { error: error.replace(/\+/g, " ") };
+    return {
+      type: linkType,
+      accessToken: params.get("access_token"),
+      refreshToken: params.get("refresh_token") || ""
+    };
+  }
+
+  function openSetPassword(link) {
+    pendingAuthLink = link;
+    $("#set-password-intro").textContent = link.type === "recovery"
+      ? "Choose a new password for your account."
+      : "Welcome. Choose a password to finish setting up your account.";
+    $("#set-password-feedback").textContent = "";
+    $("#set-password-form").reset();
+    $("#set-password-dialog").showModal();
+    $("#set-password-new").focus();
+  }
+
+  async function requestPasswordReset(email, button) {
+    email = String(email || "").trim();
+    if (!email) {
+      notify("Enter your email address first, then choose Forgot password.");
+      $("#api-email").focus();
+      return;
+    }
+    button.disabled = true;
+    try {
+      var response = await fetch(apiBase + "/auth/password/recover", {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email })
+      });
+      notify(response.ok
+        ? "If that address has an account, a reset link is on its way."
+        : "Could not send a reset link right now (HTTP " + response.status + "). Try again shortly.");
+    } catch (error) {
+      notify("Could not reach the sign-in service.");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  $("#set-password-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var feedback = $("#set-password-feedback");
+    var submit = $("#set-password-submit");
+    var password = $("#set-password-new").value;
+    feedback.textContent = "";
+    if (password.length < 8) {
+      feedback.textContent = "Use at least 8 characters.";
+      return;
+    }
+    if (password !== $("#set-password-confirm").value) {
+      feedback.textContent = "The two passwords do not match.";
+      return;
+    }
+    if (!pendingAuthLink || submit.disabled) return;
+    submit.disabled = true;
+    try {
+      var response = await fetch(apiBase + "/auth/password/accept", {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          access_token: pendingAuthLink.accessToken,
+          refresh_token: pendingAuthLink.refreshToken,
+          password: password
+        })
+      });
+      if (!response.ok) throw new Error(await responseError(response, "Could not save your password"));
+      pendingAuthLink = null;
+      $("#set-password-form").reset();
+      $("#set-password-dialog").close();
+      notify("Password saved. You are signed in.");
+      mfaStatus = null;
+      apiOffset = 0;
+      apiError = "";
+      await loadOpportunities();
+    } catch (error) {
+      feedback.textContent = error instanceof TypeError
+        ? "Could not reach the sign-in service."
+        : error.message;
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  var authLink = readAuthLink();
+  if (authLink && authLink.error) {
+    apiError = "That email link did not work: " + authLink.error
+      + ". Ask an admin for a new invite, or use Forgot password to get a new link.";
+    renderOpportunities();
+  } else {
+    if (authLink) openSetPassword(authLink);
+    void loadOpportunities();
+  }
 })();

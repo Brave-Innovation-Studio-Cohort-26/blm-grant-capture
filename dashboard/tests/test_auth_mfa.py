@@ -55,6 +55,14 @@ class SupabaseMfaTests(unittest.TestCase):
             user = auth.require_authenticated_user(request, Response())
         self.assertEqual(user["aal"], "aal2")
 
+    def test_status_with_no_enrolled_factors_returns_empty_list(self):
+        request = _request()
+        request.state.access_token = "validated-token"
+        # Supabase omits the "factors" key when nothing is enrolled.
+        with patch.object(auth, "_auth_request", return_value={"id": USER_ID}):
+            result = auth.mfa_status({"id": USER_ID, "aal": "aal1"}, request)
+        self.assertEqual(result, {"aal": "aal1", "factors": []})
+
     def test_status_returns_only_totp_factor_metadata(self):
         request = _request()
         request.state.access_token = "validated-token"
@@ -62,16 +70,21 @@ class SupabaseMfaTests(unittest.TestCase):
             auth,
             "_auth_request",
             return_value={
-                "all": [
+                "id": USER_ID,
+                "factors": [
                     {"id": str(FACTOR_ID), "factor_type": "totp", "status": "verified"},
                     {"id": "phone-factor", "factor_type": "phone", "status": "verified"},
-                ]
+                ],
             },
-        ):
+        ) as auth_request:
             result = auth.mfa_status(
                 {"id": USER_ID, "aal": "aal1"},
                 request,
             )
+        # Supabase Auth exposes factors on GET /user; GET /factors returns 405.
+        auth_request.assert_called_once_with(
+            "user", method="GET", access_token="validated-token"
+        )
         self.assertEqual(result, {
             "aal": "aal1",
             "factors": [{

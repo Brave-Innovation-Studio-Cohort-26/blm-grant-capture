@@ -302,15 +302,20 @@ def _access_token(request: Request) -> str:
 
 
 def _totp_factors(access_token: str) -> list[dict[str, str]]:
+    # Supabase Auth has no list endpoint for factors (GET /factors returns 405);
+    # a user's enrolled factors are returned on GET /user under "factors".
     try:
-        result = _auth_request("factors", method="GET", access_token=access_token)
+        result = _auth_request("user", method="GET", access_token=access_token)
     except AuthRejected as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="The Supabase Auth session could not be verified.",
         ) from error
 
-    raw_factors = result.get("all", result.get("factors", result.get("totp")))
+    # The key is omitted entirely when the user has no enrolled factors.
+    raw_factors = result.get("factors")
+    if raw_factors is None:
+        raw_factors = []
     if not isinstance(raw_factors, list):
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,

@@ -25,6 +25,7 @@ Every guide in `docs/` should identify its last verification date, applicable so
 
 - [Architecture](architecture.md)
 - [Local development](local-development.md)
+- [Documentation quality audit](documentation-quality-audit.md) — file-by-file findings and prioritized remediation.
 - [API guide](api.md)
 - [Testing](testing.md)
 - [Contributing](contributing.md)

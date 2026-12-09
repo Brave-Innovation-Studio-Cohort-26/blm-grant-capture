@@ -40,6 +40,7 @@ Every guide in `docs/` should identify its last verification date, applicable so
 
 - [Deployment runbook](deployment.md)
 - [Operations runbook](operations.md)
+- [Release management and operational readiness](release-management.md) — release gates, role assignments, deployment verification, incident response, rollback, and release records.
 - [Authentication and team roles](auth-and-roles.md)
 - [Security and privacy](security-and-privacy.md)
 - [Security and access-control review](security-access-control-review.md)

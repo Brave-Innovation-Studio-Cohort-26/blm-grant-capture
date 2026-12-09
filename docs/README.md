@@ -10,6 +10,7 @@ Every guide in `docs/` should identify its last verification date, applicable so
 
 - [First 10 minutes](quick-start.md)
 - [User guide](user-guide.md)
+- [Role-based Foundation workflows](foundation-user-workflows.md) — task guidance by role, including review, qualification, applications, awards, reporting, and access support.
 - [Find, review, and qualify a grant](workflows/review-and-qualify.md)
 - [Track applications, decisions, and payments](workflows/applications-and-awards.md)
 - [Run and export reports](workflows/reporting.md)

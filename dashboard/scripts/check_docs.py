@@ -4,39 +4,38 @@
 from __future__ import annotations
 
 import re
-import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 SKIP_METADATA = {"documentation-quality-audit.md"}
-LINK_RE = re.compile(r"(?<!!)\\[[^\\]]*\\]\\(([^)]+)\\)")
-FENCE_RE = re.compile(r"\\x60\\x60\\x60.*?\\x60\\x60\\x60|~~~.*?~~~", re.DOTALL)
-HEADING_RE = re.compile(r"^\\s{0,3}#{1,6}\\s+(.+?)\\s*#*\\s*$", re.MULTILINE)
+LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)]+)\)")
+FENCE_RE = re.compile(r"\x60{3}.*?\x60{3}|~~~.*?~~~", re.DOTALL)
+HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$", re.MULTILINE)
 REQUIRED_METADATA = {
-    "Last verified": re.compile(r"Last verified:\\s*\\d{4}-\\d{2}-\\d{2}"),
-    "Applicable revision": re.compile(r"Applicable revision:\\s*[^|]+"),
-    "Audience": re.compile(r"Audience:\\s*[^|]+"),
-    "Owner": re.compile(r"Owner:\\s*[^|]+"),
+    "Last verified": re.compile(r"Last verified:\s*\d{4}-\d{2}-\d{2}"),
+    "Applicable revision": re.compile(r"Applicable revision:\s*[^|]+"),
+    "Audience": re.compile(r"Audience:\s*[^|]+"),
+    "Owner": re.compile(r"Owner:\s*[^|]+"),
 }
 
 
 def heading_slug(value: str) -> str:
     tick = chr(96)
-    value = re.sub(tick + r"([^" + tick + r"]*)" + tick, r"\\1", value)
-    value = re.sub(r"\\[([^\\]]+)\\]\\([^)]+\\)", r"\\1", value)
+    value = re.sub(tick + r"([^" + tick + r"]*)" + tick, r"\1", value)
+    value = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", value)
     value = re.sub(r"<[^>]+>", "", value)
     value = value.strip().lower()
-    value = re.sub(r"[^\\w\\- ]", "", value)
-    return re.sub(r"[\\s]+", "-", value)
+    value = re.sub(r"[^\w\- ]", "", value)
+    return re.sub(r"[\s]+", "-", value)
 
 
 def anchors_for(path: Path) -> set[str]:
     content = path.read_text(encoding="utf-8")
     anchors = {heading_slug(h) for h in HEADING_RE.findall(content)}
-    anchors.update(re.findall(r"""<a\\s+(?:[^>]*?)id=["']([^"']+)["']""", content, re.I))
-    anchors.update(re.findall(r"""<[^>]+\\s+id=["']([^"']+)["']""", content, re.I))
+    anchors.update(re.findall(r"""<a\s+(?:[^>]*?)id=["']([^"']+)["']""", content, re.I))
+    anchors.update(re.findall(r"""<[^>]+\s+id=["']([^"']+)["']""", content, re.I))
     return anchors
 
 
@@ -45,11 +44,7 @@ def check_links(path: Path, errors: list[str]) -> None:
     content = FENCE_RE.sub("", raw)
     for target in LINK_RE.findall(content):
         target = target.strip().strip("<>")
-        if not target or target.startswith("#"):
-            if target.startswith("#"):
-                fragment = unquote(target[1:])
-                if fragment and fragment not in anchors_for(path):
-                    errors.append(f"{path.relative_to(ROOT)}: missing anchor #{fragment}")
+        if not target:
             continue
         parsed = urlsplit(target)
         if parsed.scheme or parsed.netloc:

@@ -8,8 +8,8 @@ Every guide in `docs/` should identify its last verification date, applicable so
 
 ## Using the dashboard
 
-- [First 10 minutes](quick-start.md)
-- [User guide](user-guide.md)
+- [First 10 minutes](quick-start.md) — re-verified against the repository UI and API on 2026-12-09.
+- [User guide](user-guide.md) — re-verified against the repository UI, API, and authorization rules on 2026-12-09.
 - [Role-based Foundation workflows](foundation-user-workflows.md) — task guidance by role, including review, qualification, applications, awards, reporting, and access support.
 - [Find, review, and qualify a grant](workflows/review-and-qualify.md)
 - [Track applications, decisions, and payments](workflows/applications-and-awards.md)

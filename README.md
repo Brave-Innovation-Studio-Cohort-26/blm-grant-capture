@@ -160,7 +160,7 @@ The schema lives under `dashboard/supabase` and the ORM models live under `dashb
 ├── dashboard/
 │   ├── requirements.txt
 │   ├── vercel.json
-│   ├── .env.example (if present in your local setup)
+│   ├── .env.example
 │   ├── app/
 │   │   ├── main.py
 │   │   ├── run_worker.py
@@ -202,39 +202,9 @@ The schema lives under `dashboard/supabase` and the ORM models live under `dashb
 
 ## Local setup
 
-1. Open a terminal in the project root.
-2. Create and activate a virtual environment:
+For a complete, safe setup—including Windows and macOS/Linux commands, required versus optional integrations, Supabase development configuration, database migration cautions, disposable PostgreSQL tests, and the current demo-data limitations—follow the [Local development and developer onboarding guide](docs/local-development.md).
 
-```bash
-cd dashboard
-python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# macOS/Linux
-source .venv/bin/activate
-```
-
-3. Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-4. Create a local `.env` file in `dashboard/` with the variables required by the app. At minimum, the application expects configuration such as:
-
-```env
-API_DATABASE_URL=your_supabase_transaction_pooler_url
-WORKER_DATABASE_URL=your_supabase_transaction_pooler_url
-SUPABASE_URL=your_supabase_url
-SUPABASE_ANON_KEY=your_supabase_anon_key
-CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
-GMAIL_CLIENT_ID=your_gmail_client_id
-GMAIL_CLIENT_SECRET=your_gmail_client_secret
-GMAIL_REFRESH_TOKEN=your_gmail_refresh_token
-ANTHROPIC_API_KEY=your_anthropic_api_key
-```
-
-The settings framework also supports optional values for the selected LLM provider, Supabase storage, and other operational configuration.
+The checked-in environment template is `dashboard/.env.example`. Copy it to `dashboard/.env` for local use; never commit real credentials. The interactive dashboard requires a dedicated non-production Supabase project and organization test account. Do not use production database, Auth, Gmail, or storage credentials for local development.
 
 ## Running the API
 

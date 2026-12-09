@@ -137,3 +137,69 @@ Status meanings:
 - API documentation is checked against OpenAPI.
 - Documentation checks run in CI.
 - Live-environment claims are supported by environment-specific evidence, not repository configuration alone.
+
+
+---
+
+## Follow-up audit — 2026-12-09
+
+> **Audit target:** `ez-v2-review` at `276782e464e10c9a78ea35607d2715c822d13334`  
+> **Method:** Reviewed the documentation index, all maintained Markdown document-control headers, the governance policy and CI implementation, and compared the source baseline `851b648` with the current branch. This is a repository review, not a live-environment acceptance test.
+
+### What changed since the original audit
+
+The documentation remediation work is now merged in PRs #37, #38, #39, #41, #42, and #43:
+
+- Corrected ingestion batch and schedule descriptions and related implementation docstrings.
+- Expanded developer onboarding and safe database setup guidance.
+- Added API/OpenAPI route-reference validation and Markdown link/anchor/document-metadata checks.
+- Added role-based Foundation user workflows.
+- Added release and operational readiness guidance.
+- Added documentation governance, a 180-day verification-age check, and documentation-impact prompts in the PR template.
+
+The current branch includes the governance policy at `docs/documentation-governance.md`. The CI workflow runs `dashboard/scripts/check_docs.py` and `dashboard/scripts/check_api_docs.py`.
+
+### Freshness result
+
+**No maintained Markdown guide was older than the 180-day verification limit on 2026-12-09.** The oldest verification dates found were 2026-11-17. The post-merge workflow on commit `276782e464e10c9a78ea35607d2715c822d13334` passed for Python 3.12, 3.13, and 3.14, including the documentation checks.
+
+This is a date-freshness result only. It does not establish that every guide was re-read against the current implementation.
+
+### Remaining revision-drift risk
+
+The current freshness checker validates that an applicable-revision field exists, but it does not determine whether the referenced revision is still relevant to the document's claims. The comparison from `851b648` to the current branch reports 165 commits ahead and includes material changes to authentication/MFA, application integrity, grant import, ingestion, pipeline behavior, UI, and database migrations.
+
+The following guides still declare older source baselines and should receive a targeted content review before their revision metadata is advanced:
+
+| Guide | Declared baseline | Review focus |
+|---|---|---|
+| `docs/contributing.md` | `851b648` | Branch and PR workflow, CI commands, documentation contribution process |
+| `docs/quick-start.md` | `851b648` | Current sign-in, navigation, role display, and first-user workflow |
+| `docs/user-guide.md` | `851b648` | Current UI labels, permissions, pipeline and application actions |
+| `docs/glossary.md` | `851b648` | Current lifecycle terminology and distinction between implementation and approved policy |
+| `docs/grant-lifecycle-requirements-review.md` | `851b648` | Current implementation references and still-pending Foundation decisions |
+| `docs/workflows/review-and-qualify.md` | `851b648` | Current review/qualification UI and role requirements |
+| `docs/workflows/applications-and-awards.md` | `851b648` | Application, decision, award, payment, and receipt integrity behavior |
+| `docs/workflows/reporting.md` | `851b648` | Current report filters, metrics, and export behavior |
+| `docs/demo-acceptance.md` | `139853a` | Current acceptance criteria, evidence requirements, and demo environment assumptions |
+| `docs/foundation-demo-guide.md` | `139853a` | Current UI walkthrough and honest boundaries on unverified hosted features |
+| `docs/security-access-control-review.md` | Earlier review SHAs in its body | Reconcile the review evidence and control descriptions with current auth, MFA, roles, and migrations |
+
+These baselines are evidence of what each guide says it was checked against; they are not proof by themselves that the content is wrong. Do not change the revision field or verification date until the guide has actually been checked.
+
+### Governance automation limitation
+
+The 180-day rule is intentionally a periodic review reminder, not a semantic documentation-drift detector. A recently dated guide can still describe an older UI or API. The checker also does not validate external links, command execution, screenshots, policy approval, or live deployment behavior.
+
+A future improvement could require a reviewed source revision for each guide and flag when relevant implementation paths have changed since that revision. Such a check should be advisory or path-aware; a blanket “must equal current HEAD” rule would create noisy metadata churn and encourage false verification.
+
+### Updated priority list
+
+1. **Targeted user-workflow re-review:** quick start, user guide, glossary, review/qualification, applications/awards, reporting, and demo materials.
+2. **Security evidence refresh:** reconcile the security review against current authentication, MFA, role, and migration code; retain the explicit “not a penetration test” boundary.
+3. **Governance improvement:** consider path-aware revision drift detection only if it can identify relevant source changes without forcing meaningless date updates.
+4. **Live acceptance remains separate:** verify staging URL, auth/MFA, Gmail, Supabase storage, cron activation, backup/restore, and screenshots only with environment-specific evidence and approved synthetic data.
+
+### Current conclusion
+
+The original high-priority contradictions and the missing documentation CI/governance controls have been materially addressed. The documentation set now has a useful navigation structure and automated baseline checks. The remaining quality gap is targeted re-verification of user-facing and security guides against the newer implementation, plus live-environment evidence that cannot be inferred from GitHub CI.

@@ -43,7 +43,7 @@ def main() -> int:
         if method.lower() in {"get", "post", "put", "patch", "delete"}
     }
     documented = {
-        (method.upper(), path.rstrip(".,);"))
+        (method.upper(), path.split("?", 1)[0].rstrip(".,);"))
         for method, path in METHOD_PATH_RE.findall(API_DOC.read_text(encoding="utf-8"))
     }
 

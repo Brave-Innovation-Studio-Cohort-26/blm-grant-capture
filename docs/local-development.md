@@ -1,6 +1,6 @@
 # Local development and developer onboarding
 
-> **Document control** — Last verified: 2026-12-09 | Applicable source revision: `a77259b` (`ez-v2-review`) | Audience: developers and QA contributors | Owner: developer experience owner (role owner/contact still needs project-owner assignment).
+> **Document control** — Last verified: 2026-12-09 | Applicable revision: `a77259b` (`ez-v2-review`) | Audience: developers and QA contributors | Owner: developer experience owner (role owner/contact still needs project-owner assignment).
 
 This guide separates three different activities so a new contributor does not accidentally connect a local process to production data:
 

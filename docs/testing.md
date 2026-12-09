@@ -45,6 +45,19 @@ python -m unittest discover -s dashboard/tests -p "test_*.py" -v
 
 Do not use shared or production data for `TEST_DATABASE_URL`.
 
+## Documentation quality checks
+
+From the repository root:
+
+```bash
+python dashboard/scripts/check_docs.py
+python dashboard/scripts/check_api_docs.py
+```
+
+The Markdown check validates relative links (including Markdown heading anchors) in the root README and `docs/**/*.md`, and checks the required document-control fields on each guide. The documentation audit report is exempt from document-control metadata because it is an audit artifact rather than a maintained guide.
+
+The API check imports the FastAPI app, generates its OpenAPI schema, and verifies that every documented method/path reference in `docs/api.md` still maps to a route. It checks route existence and path-parameter shape; it does not prove request/response examples, permission descriptions, or narrative behavior are correct. Those still require review against OpenAPI, implementation, and tests.
+
 ## CI
 
 GitHub Actions is configured to test Python 3.12, 3.13, and 3.14 against PostgreSQL 16, alongside Node.js 20 checks. Python 3.12 is the established baseline; compatibility on 3.13 and 3.14 remains provisional until their matrix jobs pass. Each matrix job validates migrations, runs backend tests, compiles Python, and runs frontend checks.

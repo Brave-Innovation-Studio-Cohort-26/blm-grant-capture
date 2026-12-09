@@ -7,7 +7,10 @@ FastAPI exposes interactive documentation at `/docs` and OpenAPI JSON at `/opena
 ## Authentication and access
 
 - `POST /api/auth/login` takes an email/password and sets HTTP-only session cookies. The JSON response contains the user ID and email, not session tokens.
-- `GET /api/auth/me` returns the authenticated user ID and email.
+- `GET /api/auth/me` returns the authenticated user ID, email, and current assurance level (`aal`).
+- `GET /api/auth/mfa` returns the current assurance level and TOTP factor status.
+- `POST /api/auth/mfa/enroll` begins TOTP enrollment and returns a QR code and setup secret. Treat the secret as sensitive; do not log or share it.
+- `POST /api/auth/mfa/verify` verifies a six-digit TOTP code and upgrades the session to AAL2.
 - `POST /api/auth/logout` clears the session cookies and returns `204 No Content`.
 - `GET /api/health` checks database connectivity.
 - `GET /api/cron/ingest` is not a user endpoint; it requires `Authorization: Bearer <CRON_SECRET>` and processes a bounded batch (default up to 5 messages).
@@ -78,7 +81,7 @@ Example response:
 }
 ```
 
-`GET /api/opportunities/{id}` returns the opportunity with `requirements` and `documents` arrays. Document responses contain metadata, including filenames; the API guide does not imply the dashboard can download the source files.
+`GET /api/opportunities/{id}` returns the opportunity with its current requirements and document metadata. Document metadata includes filenames; this endpoint is not a source-file download endpoint.
 
 Pagination is offset-based. To fetch the second page of 25 records, request `GET /api/opportunities?limit=25&offset=25`. Use the response's `total`, `limit`, and `offset` values to determine whether another page exists. `/api/pipeline/grants` uses the same limit/offset pattern.
 
@@ -199,6 +202,31 @@ All entries below require an authenticated user session unless stated otherwise.
 | `GET /api/cron/ingest` | Bearer `CRON_SECRET` | Service credential, not an end-user role; processes a bounded batch (default up to 5 messages) |
 
 `GET /api/pipeline/roles` is also admin-only. `GET /api/ingestion-runs` and other business reads require authentication but are available to all application roles.
+
+
+## Additional routes
+
+The API also exposes the following routes. Their request and response schemas are available from the running service's OpenAPI document at `/openapi.json`.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/auth/mfa` | Read current TOTP factor status and session assurance level |
+| `POST /api/auth/mfa/enroll` | Start TOTP enrollment |
+| `POST /api/auth/mfa/verify` | Verify TOTP and establish an AAL2 session |
+| `GET /api/pipeline/tasks` | List pipeline tasks |
+| `POST /api/pipeline/tasks` | Create a pipeline task |
+| `POST /api/pipeline/tasks/{id}/update` | Update a pipeline task |
+| `POST /api/pipeline/tasks/{id}/delete` | Delete a pipeline task |
+| `GET /api/pipeline/opportunities/{id}` | Read a pipeline opportunity detail |
+| `GET /api/pipeline/opportunities/{id}/events` | Read opportunity lifecycle events |
+| `GET /api/pipeline/audit-events` | Read audit events (subject to authorization) |
+| `GET /api/pipeline/export.csv` | Export pipeline data as CSV |
+| `GET /api/ingestion-runs/summary` | Read ingestion-run summary |
+| `POST /api/grant-imports/preview` | Validate and preview an uploaded grant import batch |
+| `POST /api/grant-imports/{batch_id}/commit` | Commit a previously previewed import batch |
+| `GET /api/grant-imports` | List grant import batches |
+
+The pipeline CSV export, audit-event read, and import endpoints have additional role and/or assurance requirements. Consult the generated OpenAPI schema and the route-level authorization implementation for the exact current contract. Never infer permission from a route's presence in this table.
 
 ## Reporting, ingestion, and common errors
 

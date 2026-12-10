@@ -1,5 +1,6 @@
 """Authenticated Vercel Cron endpoint for one-message ingestion."""
 
+import logging
 import secrets
 from typing import Annotated
 
@@ -9,6 +10,7 @@ from app.core.config import get_settings
 from app.orchestration.process_scheduled_message import run_batch
 
 router = APIRouter(prefix="/cron", tags=["cron"])
+logger = logging.getLogger(__name__)
 
 
 def require_cron_secret(authorization: Annotated[str | None, Header()] = None) -> None:
@@ -66,3 +68,45 @@ def grant_finder_collect() -> dict:
     from app.grant_finder.agent_runs import collect_runs
 
     return collect_runs(_grant_finder_session_factory())
+
+
+# Seconds of the 300 s function limit that the weekly run may spend in total
+# before ingestion stops picking up new emails (same 30 s margin as ingestion).
+WEEKLY_TIME_BUDGET_SECONDS = 270
+
+
+@router.get("/weekly", dependencies=[Depends(require_cron_secret)])
+def weekly_run() -> dict:
+    """Run every weekly job together: start the Grant Finder agent, collect any
+    finished agent runs, then process the Gmail alert backlog.
+
+    Each step is independent; one failing does not stop the others.
+    """
+    import time
+
+    from app.grant_finder.agent_runs import GrantFinderNotConfigured, collect_runs, start_run
+
+    started = time.monotonic()
+    result: dict = {}
+
+    try:
+        result["grant_finder_start"] = start_run(_grant_finder_session_factory())
+    except GrantFinderNotConfigured as error:
+        result["grant_finder_start"] = {"status": "not_configured", "detail": str(error)}
+    except Exception as error:  # keep going: email ingestion must still run
+        logger.exception("weekly run: Grant Finder start failed")
+        result["grant_finder_start"] = {"status": "error", "detail": type(error).__name__}
+
+    try:
+        result["grant_finder_collect"] = collect_runs(_grant_finder_session_factory())
+    except Exception as error:
+        logger.exception("weekly run: Grant Finder collect failed")
+        result["grant_finder_collect"] = {"status": "error", "detail": type(error).__name__}
+
+    remaining = WEEKLY_TIME_BUDGET_SECONDS - (time.monotonic() - started)
+    try:
+        result["gmail_ingestion"] = run_batch(time_budget_seconds=remaining)
+    except Exception as error:
+        logger.exception("weekly run: Gmail ingestion failed")
+        result["gmail_ingestion"] = {"status": "error", "detail": type(error).__name__}
+    return result

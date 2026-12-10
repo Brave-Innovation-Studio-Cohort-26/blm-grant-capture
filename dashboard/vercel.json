@@ -7,16 +7,12 @@
   },
   "crons": [
     {
-      "path": "/api/cron/ingest",
+      "path": "/api/cron/weekly",
       "schedule": "0 7 * * 1"
     },
     {
-      "path": "/api/cron/grant-finder/start",
-      "schedule": "0 9 * * 1"
-    },
-    {
       "path": "/api/cron/grant-finder/collect",
-      "schedule": "0 13 * * *"
+      "schedule": "0 13 * * 1"
     }
   ],
   "headers": [

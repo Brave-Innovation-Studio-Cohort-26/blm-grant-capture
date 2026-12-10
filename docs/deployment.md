@@ -4,7 +4,7 @@
 
 ## Vercel
 
-The repository configures `dashboard/app/main.py` as the serverless FastAPI app. The current `dashboard/vercel.json` schedule requests `/api/cron/ingest` daily at 07:00 UTC. This is repository configuration, not a guarantee that a Vercel project has deployed it, enabled Cron, or is successfully invoking it. Each invocation processes at most one Gmail message.
+The repository configures `dashboard/app/main.py` as the serverless FastAPI app. The `dashboard/vercel.json` schedule requests `/api/cron/ingest` weekly on Mondays at 07:00 UTC (`0 7 * * 1`). This is repository configuration, not a guarantee that a Vercel project has deployed it, enabled Cron, or is successfully invoking it. Each invocation processes up to `GMAIL_BATCH_SIZE` labelled messages (production: 20) within `GMAIL_BATCH_TIME_BUDGET_SECONDS` (production: 270). Vercel sends `CRON_SECRET` as a bearer token on scheduled invocations; the route rejects requests without it. To clear a backlog sooner, use **Settings → Cron Jobs → Run** in Vercel.
 
 Before deployment:
 

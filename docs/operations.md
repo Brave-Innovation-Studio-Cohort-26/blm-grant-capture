@@ -4,7 +4,7 @@
 
 ## Scheduled ingestion
 
-The cron route processes a bounded batch per invocation: default `GMAIL_BATCH_SIZE=5`, with a default 240-second batch time budget. It stops starting new messages when either limit is reached; an in-flight message is not preempted. The current repository configuration still requests one invocation daily at 07:00 UTC, so the default configured ceiling is 5 messages/day. If the labelled inbox receives more than that, a backlog can still grow. Verify schedule activation and tune the scheduler only after confirming the hosting plan/runtime limits; do not promise an SLA from repository configuration alone.
+The cron route processes a bounded batch per invocation: default `GMAIL_BATCH_SIZE=5`, with a default 240-second batch time budget. It stops starting new messages when either limit is reached; an in-flight message is not preempted. The repository configuration requests one invocation weekly on Mondays at 07:00 UTC; production raises the batch to 20 messages with a 270-second budget. If the labelled inbox receives more than one run can process in a week, the remainder waits for the next run; trigger extra runs from **Vercel → Settings → Cron Jobs → Run**. Failed messages are retried on later runs, so with a weekly schedule a message can take up to five weeks to reach `dead_letter`. Verify schedule activation and tune the scheduler only after confirming the hosting plan/runtime limits; do not promise an SLA from repository configuration alone.
 
 Monitor ingestion run counts and states, Gmail API errors, extraction failures, attachment storage failures, and database connection failures.
 

@@ -7,11 +7,7 @@
   },
   "crons": [
     {
-      "path": "/api/cron/ingest",
-      "schedule": "0 7 * * 1"
-    },
-    {
-      "path": "/api/cron/grant-finder/start",
+      "path": "/api/cron/weekly",
       "schedule": "0 7 * * 1"
     },
     {

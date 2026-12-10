@@ -216,13 +216,20 @@ def _process_batch_page(
     return results, next_page_token
 
 
-def run_batch() -> dict[str, str | int]:
-    """Process a bounded Gmail batch, respecting both count and time budgets."""
+def run_batch(time_budget_seconds: float | None = None) -> dict[str, str | int]:
+    """Process a bounded Gmail batch, respecting both count and time budgets.
+
+    ``time_budget_seconds`` can only shorten the configured budget, so a caller
+    that has already spent part of the function's time limit stays inside it.
+    """
     settings = get_settings()
     session_factory = get_worker_session_factory()
     service = gmail_client.get_service()
     messages_api = service.users().messages()
-    deadline = time.monotonic() + settings.gmail_batch_time_budget_seconds
+    budget = settings.gmail_batch_time_budget_seconds
+    if time_budget_seconds is not None:
+        budget = max(0.0, min(budget, time_budget_seconds))
+    deadline = time.monotonic() + budget
     results: list[dict[str, str | int]] = []
     page_token = None
 

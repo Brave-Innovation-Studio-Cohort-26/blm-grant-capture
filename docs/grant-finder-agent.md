@@ -8,7 +8,7 @@ The Grant Finder is a Claude Managed Agent ("Grant Finder for Brave Like Me") th
 
 | Job | Schedule (UTC) | What it does |
 |---|---|---|
-| `/api/cron/grant-finder/start` | Mondays 09:00 | Starts one agent session (agent + environment + vault) with this week's kickoff message. Skipped if a previous run is still in progress. |
+| `/api/cron/grant-finder/start` | Mondays 07:00 (same time as Gmail ingestion) | Starts one agent session (agent + environment + vault) with this week's kickoff message. Skipped if a previous run is still in progress. |
 | `/api/cron/grant-finder/collect` | Daily 13:00 | For each finished session, reads the agent's final `grant-finder-json` block, validates every record with the bulk-import rules and saves a preview. |
 
 Both jobs require the `CRON_SECRET` bearer token. Each run is tracked in `grants.grant_finder_runs` with status `running`, `imported`, `no_records` or `failed` (with `last_error`).

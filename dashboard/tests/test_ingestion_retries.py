@@ -110,6 +110,47 @@ class ManualRetryTests(unittest.TestCase):
 
         self.assertEqual(raised.exception.status_code, 403)
 
+class ManualRunTests(unittest.TestCase):
+    def _invoke(self, role: str):
+        db = Mock()
+        db.scalar.return_value = role
+
+        @contextmanager
+        def worker():
+            yield db
+
+        batch = {"status": "processed", "processed": 2, "failed": 0, "attempted": 2, "message": "ok"}
+        with (
+            patch.object(ingestion, "_worker", worker),
+            patch.object(ingestion, "run_batch", return_value=batch) as run_batch,
+        ):
+            result = ingestion.run_ingestion_now({"id": "11111111-1111-4111-8111-111111111111"})
+        return result, run_batch
+
+    def test_admin_runs_one_bounded_batch(self):
+        result, run_batch = self._invoke("admin")
+
+        self.assertEqual(result["processed"], 2)
+        run_batch.assert_called_once_with()
+
+    def test_non_admin_cannot_run(self):
+        for role in ("viewer", "contributor", "grant_writer", None):
+            with self.subTest(role=role), self.assertRaises(HTTPException) as raised:
+                self._invoke(role)
+            self.assertEqual(raised.exception.status_code, 403)
+
+    def test_invalid_session_is_rejected(self):
+        db = Mock()
+
+        @contextmanager
+        def worker():
+            yield db
+
+        with patch.object(ingestion, "_worker", worker), self.assertRaises(HTTPException) as raised:
+            ingestion.run_ingestion_now({"id": "not-a-uuid"})
+        self.assertEqual(raised.exception.status_code, 401)
+
+
 if __name__ == "__main__":
     unittest.main()
 

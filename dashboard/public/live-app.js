@@ -177,6 +177,7 @@
     ingestionRuns = [];
     ingestionSummary = null;
     ingestionRunsError = "Sign in to view ingestion history.";
+    $("#ingestion-run-now-wrap").hidden = true;
     $("#api-signout").hidden = true;
     renderIngestionRuns();
   }
@@ -358,6 +359,53 @@
     renderIngestionRuns();
   }
 
+  // Admins get a button that runs the same bounded batch as the weekly cron.
+  async function loadRunNowAccess() {
+    var wrap = $("#ingestion-run-now-wrap");
+    try {
+      var response = await fetch(apiBase + "/pipeline/me", {
+        credentials: "include",
+        headers: { Accept: "application/json" }
+      });
+      var me = response.ok ? await response.json() : null;
+      wrap.hidden = !(me && me.permissions && me.permissions.admin);
+    } catch (_) {
+      wrap.hidden = true;
+    }
+  }
+
+  async function runIngestionNow() {
+    var button = $("#ingestion-run-now");
+    var state = $("#ingestion-run-now-state");
+    button.disabled = true;
+    state.textContent = "Running. This can take a few minutes.";
+    try {
+      var response = await fetch(apiBase + "/ingestion-runs/run", {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" }
+      });
+      var payload = await response.json().catch(function () { return {}; });
+      if (!response.ok) {
+        throw new Error(payload.detail && typeof payload.detail === "string"
+          ? payload.detail
+          : "The run could not start (HTTP " + response.status + ").");
+      }
+      state.textContent = payload.attempted
+        ? "Done: " + payload.processed + " processed, " + payload.failed + " failed."
+        : "Done: no new emails to process.";
+    } catch (error) {
+      state.textContent = error instanceof TypeError
+        ? "Could not reach the ingestion API."
+        : error.message;
+    } finally {
+      button.disabled = false;
+      void loadIngestionRuns();
+    }
+  }
+
+  $("#ingestion-run-now").addEventListener("click", function () { void runIngestionNow(); });
+
   async function loadOpportunities() {
     if (!apiBase) {
       apiError = "The API endpoint is not configured securely. Ask the administrator to configure it.";
@@ -408,6 +456,7 @@
         window.dispatchEvent(new CustomEvent("grant-authenticated"));
       }
       void loadIngestionRuns();
+      void loadRunNowAccess();
     } catch (error) {
       if (currentRequest !== requestNumber) return;
       apiError = error instanceof TypeError

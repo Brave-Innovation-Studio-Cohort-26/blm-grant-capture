@@ -33,7 +33,7 @@ POST /api/ingestion-runs/{message_id}/retry
 
 The request uses the authenticated administrator session. A successful response resembles `{"message_id":"<id>","status":"pending"}`. This resets the attempt count and prior error fields; it does not process the email immediately.
 
-7. Verify the run is picked up by a subsequent approved worker/Cron invocation and check its new status, error, and opportunity count. Each invocation processes up to the configured batch size and time budget. A failed message is recorded and later eligible messages in the same batch are still attempted; investigate repeated failures rather than looping retries.
+7. Verify the run is picked up by a subsequent approved worker/Cron invocation (an admin can trigger one immediately with **Run ingestion now** in the Ingestion activity panel) and check its new status, error, and opportunity count. Each invocation processes up to the configured batch size and time budget. A failed message is recorded and later eligible messages in the same batch are still attempted; investigate repeated failures rather than looping retries.
 
 If a message ID is not in the latest-run listing, or if you cannot verify storage access, escalate to the service/database owner. Do not paste session cookies or storage secrets into documentation or support messages.
 

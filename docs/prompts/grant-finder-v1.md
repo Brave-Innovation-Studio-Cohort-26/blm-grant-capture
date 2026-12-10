@@ -1,5 +1,7 @@
 # Grant Finder Prompt
 
+> **Document control** — Last verified: 2026-12-09 | Applicable revision: `ez-v2-review` (prompt content; verify source coverage and output contract before reuse) | Audience: grant researchers and authorized research agents | Owner: grant research prompt maintainer (project-owner assignment pending).
+
 ## Find funding and in-kind support for Brave Like Me Foundation
 
 ### Search inputs

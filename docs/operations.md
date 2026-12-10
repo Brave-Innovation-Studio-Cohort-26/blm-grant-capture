@@ -1,6 +1,6 @@
 # Operations runbook
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; hosting/storage procedures require environment verification) | Audience: service and database operators | Owner: service operations owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-12-09 | Applicable revision: `ez-v2-review` (repository source branch; hosting/storage procedures require environment verification) | Audience: service and database operators | Owner: service operations owner (individual/contact to be designated).
 
 ## Scheduled ingestion
 

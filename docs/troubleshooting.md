@@ -1,6 +1,6 @@
 # Troubleshooting
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; support contacts not configured in repository) | Audience: Foundation dashboard users and administrators | Owner: workspace support/service owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-12-09 | Applicable revision: `ez-v2-review` (repository source branch; support contacts not configured in repository) | Audience: Foundation dashboard users and administrators | Owner: workspace support/service owner (individual/contact to be designated).
 
 If an issue persists, contact the workspace administrator or the designated grant workflow owner. Include the dashboard section, grant title or application cycle, approximate time, and exact displayed error. Do not send passwords, session cookies, API keys, or sensitive source documents through an unapproved channel.
 

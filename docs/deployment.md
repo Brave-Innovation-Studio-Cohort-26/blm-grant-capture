@@ -1,6 +1,6 @@
 # Deployment runbook
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; no release version is declared) | Audience: deployment owners | Owner: deployment owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-12-09 | Applicable revision: `ez-v2-review` (repository source branch; no release version is declared) | Audience: deployment owners | Owner: deployment owner (individual/contact to be designated).
 
 ## Vercel
 
@@ -25,7 +25,7 @@ After deployment:
 
 1. Verify `GET /api/health`.
 2. Verify login and logout.
-3. Verify the dashboard loads without CSP or CORS errors. `dashboard/vercel.json` declares CSP, while FastAPI middleware adds baseline headers separately. Compare the deployed response with both sources, especially the conflicting Referrer-Policy values (`no-referrer` in Vercel and `strict-origin-when-cross-origin` in middleware). See [Security and privacy](security-and-privacy.md).
+3. Verify the dashboard loads without CSP or CORS errors. `dashboard/vercel.json` declares CSP, while FastAPI middleware adds baseline headers separately. Compare the deployed response with both sources. Both `dashboard/vercel.json` and FastAPI middleware currently configure `Referrer-Policy: no-referrer`; verify the effective deployed response rather than assuming source configuration is active. See [Security and privacy](security-and-privacy.md).
 4. Verify opportunity and pipeline database requests.
 5. Run the cron route manually with the secret.
 6. Verify a controlled ingestion run and attachment storage.

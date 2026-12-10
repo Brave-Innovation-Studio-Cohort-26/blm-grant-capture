@@ -1,4 +1,4 @@
-"""Authenticated Vercel Cron endpoint for one-message ingestion."""
+"""Authenticated Vercel Cron endpoint for bounded-batch ingestion."""
 
 import logging
 import secrets

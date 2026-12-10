@@ -71,6 +71,13 @@ class ResultParsingTests(unittest.TestCase):
         self.assertIn("Double the Donation only", message)
         self.assertIn("Do not log in to, search or crawl GrantStation", message)
 
+    def test_budget_is_sent_in_cents(self):
+        self.assertEqual(agent_runs.budget_cents("10"), "1000")
+        self.assertEqual(agent_runs.budget_cents("2.5"), "250")
+        self.assertEqual(agent_runs.budget_cents("0.01"), "1")
+        with self.assertRaises(ValueError):
+            agent_runs.budget_cents("0")
+
     def test_agent_prefix_matches_import_api(self):
         self.assertEqual(agent_runs.CREATED_BY_PREFIX, grant_imports.GRANT_FINDER_AGENT_PREFIX)
 
@@ -158,7 +165,7 @@ class PostgresGrantFinderRunTests(unittest.TestCase):
         self.assertEqual(call["agent"], "agent_test")
         self.assertEqual(call["environment_id"], "env_test")
         self.assertEqual(call["vault_ids"], ["vlt_test"])
-        self.assertEqual(call["budget"]["max_list_cost"], {"amount": "10", "currency": "USD"})
+        self.assertEqual(call["budget"]["max_list_cost"], {"amount": "1000", "currency": "USD"})
         self.assertEqual(call["initial_events"][0]["type"], "user.message")
 
     def test_start_skips_while_a_run_is_in_progress(self):

@@ -9,6 +9,14 @@
     {
       "path": "/api/cron/ingest",
       "schedule": "0 7 * * 1"
+    },
+    {
+      "path": "/api/cron/grant-finder/start",
+      "schedule": "0 9 * * 1"
+    },
+    {
+      "path": "/api/cron/grant-finder/collect",
+      "schedule": "0 13 * * *"
     }
   ],
   "headers": [

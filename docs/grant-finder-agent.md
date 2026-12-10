@@ -2,7 +2,7 @@
 
 > **Document control** — Last verified: 2026-12-10 | Applicable revision: `feat/grant-finder-agent-runs` | Audience: administrators | Owner: application maintainer.
 
-The Grant Finder is a Claude Managed Agent ("Grant Finder for Brave Like Me") that logs in to GrantStation and Double the Donation, screens funders, and writes a Google Sheet. This integration runs it every week and loads its results into the dashboard as an import preview. **Nothing reaches `grants.opportunities` until a contributor reviews and confirms that preview**, exactly as with a manual upload.
+The Grant Finder is a Claude Managed Agent ("Grant Finder for Brave Like Me") that logs in to Double the Donation, screens funders, and writes a Google Sheet. This integration runs it every week and loads its results into the dashboard as an import preview. **Nothing reaches `grants.opportunities` until a contributor reviews and confirms that preview**, exactly as with a manual upload.
 
 ## How it runs
 
@@ -12,6 +12,8 @@ The Grant Finder is a Claude Managed Agent ("Grant Finder for Brave Like Me") th
 | `/api/cron/grant-finder/collect` | Daily 13:00 | For each finished session, reads the agent's final `grant-finder-json` block, validates every record with the bulk-import rules and saves a preview. |
 
 Both jobs require the `CRON_SECRET` bearer token. Each run is tracked in `grants.grant_finder_runs` with status `running`, `imported`, `no_records` or `failed` (with `last_error`).
+
+**Scope:** each scheduled run covers Double the Donation only. GrantStation alerts already arrive by email and go through Gmail ingestion, so the kickoff message tells the agent not to log in to or crawl GrantStation. The agent may still read public funder sites to verify Double the Donation leads.
 
 The kickoff message asks the agent to keep producing the Sheet and also to end with a `grant-finder-json` block using the same field names as the CSV importer. The agent's configuration on the Claude Platform does not need to change.
 
@@ -33,7 +35,7 @@ Sign in, open **Import grant opportunities**, and look under **Awaiting review**
 
 The existing `ANTHROPIC_API_KEY` is used. It must belong to the same Claude Platform organization and workspace as the agent.
 
-**Site logins never pass through this app.** GrantStation and Double the Donation credentials live only in the agent's vault on the Claude Platform (`GRANTSTATION_USERNAME`, `GRANTSTATION_PASSWORD`, `DTD_USERNAME`, `DTD_PASSWORD`). The app only knows the vault ID.
+**Site logins never pass through this app.** Double the Donation credentials live only in the agent's vault on the Claude Platform (`DTD_USERNAME`, `DTD_PASSWORD`). The app only knows the vault ID.
 
 ## Deployment
 
@@ -43,4 +45,4 @@ The existing `ANTHROPIC_API_KEY` is used. It must belong to the same Claude Plat
 
 ## Before scheduling
 
-Confirm that the GrantStation and Double the Donation terms of service allow automated access with the organization's account.
+Confirm that Double the Donation's terms of service allow automated access with the organization's account.

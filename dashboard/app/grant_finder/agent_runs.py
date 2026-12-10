@@ -55,7 +55,11 @@ def kickoff_message(today: date) -> str:
     fields = ", ".join(RESULT_FIELDS)
     return (
         f"Run this week's scan. Today is {today.isoformat()}.\n\n"
-        "Follow your instructions as usual, including the Google Sheet.\n\n"
+        "Scope for this run: Double the Donation only. Do not log in to, search or crawl "
+        "GrantStation; GrantStation alerts are imported separately from email. In your "
+        "coverage log, record GrantStation as out of scope for this run (not incomplete). "
+        "You may still read public funder sites to verify Double the Donation leads.\n\n"
+        "Otherwise follow your instructions as usual, including the Google Sheet.\n\n"
         "In addition, end your final message with exactly one fenced code block whose "
         f"info string is `{RESULT_FENCE}`, containing a JSON object of the form "
         '{"opportunities": [ ... ]}. Include every Cash Grant, In-Kind Donation and Pet '

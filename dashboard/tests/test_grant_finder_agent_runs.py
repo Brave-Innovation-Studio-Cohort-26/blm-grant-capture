@@ -66,6 +66,11 @@ class ResultParsingTests(unittest.TestCase):
         self.assertIn("2026-12-14", message)
         self.assertIn("Never include usernames, passwords", message)
 
+    def test_kickoff_limits_the_run_to_double_the_donation(self):
+        message = kickoff_message(date(2026, 12, 14))
+        self.assertIn("Double the Donation only", message)
+        self.assertIn("Do not log in to, search or crawl GrantStation", message)
+
     def test_agent_prefix_matches_import_api(self):
         self.assertEqual(agent_runs.CREATED_BY_PREFIX, grant_imports.GRANT_FINDER_AGENT_PREFIX)
 

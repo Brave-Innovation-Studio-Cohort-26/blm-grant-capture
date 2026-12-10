@@ -649,12 +649,68 @@
 
   window.addEventListener("grant-authenticated", function () {
     $("#grant-import-state").textContent = "Choose a file to prepare a reviewable import preview.";
+    loadPendingImports();
   });
   window.addEventListener("grant-signed-out", function () {
     $("#grant-import-state").textContent = "Sign in with a contributor account to import grant records.";
     $("#grant-import-preview-results").hidden = true;
+    $("#grant-import-pending").hidden = true;
+    $("#grant-import-pending-list").replaceChildren();
     grantImportBatchId = null;
   });
+
+  async function loadPendingImports() {
+    if (!apiBase) return;
+    try {
+      var response = await fetch(apiBase + "/grant-imports", {
+        credentials: "include", headers: { Accept: "application/json" }
+      });
+      if (!response.ok) return;
+      var payload = await response.json();
+      var pending = (payload.items || []).filter(function (item) { return item.status === "preview"; });
+      var list = $("#grant-import-pending-list");
+      list.replaceChildren();
+      pending.forEach(function (item) {
+        var li = document.createElement("li");
+        var label = document.createElement("span");
+        var when = item.created_at ? new Date(item.created_at).toLocaleDateString() : "";
+        label.textContent = (item.source === "grant_finder_agent" ? "Grant Finder agent" : "Upload")
+          + " · " + item.record_count + " records · " + when + " · " + item.filename;
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn";
+        button.textContent = "Review";
+        button.addEventListener("click", function () { openPendingImport(item.id, button); });
+        li.append(label, button);
+        list.appendChild(li);
+      });
+      $("#grant-import-pending").hidden = pending.length === 0;
+    } catch (error) {
+      $("#grant-import-pending").hidden = true;
+    }
+  }
+
+  async function openPendingImport(batchId, button) {
+    var state = $("#grant-import-state");
+    button.disabled = true;
+    state.textContent = "Loading the saved preview…";
+    try {
+      var response = await fetch(apiBase + "/grant-imports/" + encodeURIComponent(batchId), {
+        credentials: "include", headers: { Accept: "application/json" }
+      });
+      var payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Could not load the preview (HTTP " + response.status + ").");
+      grantImportBatchId = payload.batch_id;
+      renderGrantImportPreview(payload);
+      state.textContent = "Review these records, then confirm to save them. Nothing has been written to the opportunities table yet.";
+      $("#grant-import-preview-results").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch (error) {
+      state.textContent = error.message || "Could not load the saved preview.";
+      grantImportBatchId = null;
+    } finally {
+      button.disabled = false;
+    }
+  }
 
   var grantImportBatchId = null;
   var grantImportPreviewButton = $("#grant-import-preview");
@@ -743,6 +799,7 @@
       $("#grant-import-file").value = "";
       grantImportBatchId = null;
       apiOffset = 0;
+      loadPendingImports();
       await loadOpportunities();
     } catch (error) {
       $("#grant-import-state").textContent = error.message || "Could not save this import.";

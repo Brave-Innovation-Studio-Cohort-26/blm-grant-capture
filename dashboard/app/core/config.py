@@ -32,6 +32,14 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-opus-5-5"
     anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
 
+    # Grant Finder (Claude Managed Agent). Site logins live in the agent's vault
+    # on the Claude Platform, never here; only the IDs are configured.
+    grant_finder_agent_id: str | None = None
+    grant_finder_environment_id: str | None = None
+    grant_finder_vault_id: str | None = None
+    grant_finder_budget_usd: str = Field(default="10", pattern=r"^\d{1,3}(\.\d{1,2})?$")
+    grant_finder_max_run_hours: int = Field(default=24, ge=1, le=72)
+
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.5-flash"
     llm_provider: Literal["claude", "gemini", "ollama"] = "claude"

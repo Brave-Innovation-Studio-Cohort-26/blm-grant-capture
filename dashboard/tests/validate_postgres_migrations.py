@@ -37,6 +37,7 @@ def main() -> None:
         apply_sql(connection, "supabase/migrations/20261125_function_search_path.sql")
         apply_sql(connection, "supabase/migrations/20261125_grant_finder_imports.sql")
         apply_sql(connection, "supabase/migrations/20261130_auth_role_hardening.sql")
+        apply_sql(connection, "supabase/migrations/20261210_grant_finder_agent_runs.sql")
         rows = connection.execute(
             """
             SELECT gmail_message_id, status, next_retry_at

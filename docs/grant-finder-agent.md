@@ -1,0 +1,46 @@
+# Grant Finder agent (scheduled)
+
+> **Document control** — Last verified: 2026-12-10 | Applicable revision: `feat/grant-finder-agent-runs` | Audience: administrators | Owner: application maintainer.
+
+The Grant Finder is a Claude Managed Agent ("Grant Finder for Brave Like Me") that logs in to GrantStation and Double the Donation, screens funders, and writes a Google Sheet. This integration runs it every week and loads its results into the dashboard as an import preview. **Nothing reaches `grants.opportunities` until a contributor reviews and confirms that preview**, exactly as with a manual upload.
+
+## How it runs
+
+| Job | Schedule (UTC) | What it does |
+|---|---|---|
+| `/api/cron/grant-finder/start` | Mondays 09:00 | Starts one agent session (agent + environment + vault) with this week's kickoff message. Skipped if a previous run is still in progress. |
+| `/api/cron/grant-finder/collect` | Daily 13:00 | For each finished session, reads the agent's final `grant-finder-json` block, validates every record with the bulk-import rules and saves a preview. |
+
+Both jobs require the `CRON_SECRET` bearer token. Each run is tracked in `grants.grant_finder_runs` with status `running`, `imported`, `no_records` or `failed` (with `last_error`).
+
+The kickoff message asks the agent to keep producing the Sheet and also to end with a `grant-finder-json` block using the same field names as the CSV importer. The agent's configuration on the Claude Platform does not need to change.
+
+Evidence quotes are checked against what the agent actually read (its tool results). A quote that isn't found is cleared, and a "Ready for review" record is downgraded to Verify, as with uploads.
+
+## Reviewing results
+
+Sign in, open **Import grant opportunities**, and look under **Awaiting review**. Choose **Review** on a "Grant Finder agent" entry, check the rows, then **Confirm and save to Supabase**. Duplicates merge with existing records, and earlier human decisions are never overwritten.
+
+## Configuration (Vercel, Production)
+
+| Variable | Value |
+|---|---|
+| `GRANT_FINDER_AGENT_ID` | `agent_…` from the Claude Platform agent page |
+| `GRANT_FINDER_ENVIRONMENT_ID` | `env_…` |
+| `GRANT_FINDER_VAULT_ID` | `vlt_…` |
+| `GRANT_FINDER_BUDGET_USD` | Optional per-run spending cap, default `10` |
+| `GRANT_FINDER_MAX_RUN_HOURS` | Optional; a run still going after this is marked failed, default `24` |
+
+The existing `ANTHROPIC_API_KEY` is used. It must belong to the same Claude Platform organization and workspace as the agent.
+
+**Site logins never pass through this app.** GrantStation and Double the Donation credentials live only in the agent's vault on the Claude Platform (`GRANTSTATION_USERNAME`, `GRANTSTATION_PASSWORD`, `DTD_USERNAME`, `DTD_PASSWORD`). The app only knows the vault ID.
+
+## Deployment
+
+1. Apply `dashboard/supabase/migrations/20261210_grant_finder_agent_runs.sql` in the Supabase SQL editor.
+2. Add the three ID variables in Vercel, then redeploy.
+3. Optional first run: Vercel → Settings → Cron Jobs → Run on `grant-finder/start`, then later on `grant-finder/collect`.
+
+## Before scheduling
+
+Confirm that the GrantStation and Double the Donation terms of service allow automated access with the organization's account.

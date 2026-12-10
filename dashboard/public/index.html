@@ -136,6 +136,10 @@
         <h2 class="ts-title-lg" id="ingestion-title">Ingestion activity</h2>
         <p class="ts-small">Recent scheduled worker runs and message outcomes.</p>
       </div>
+      <div class="ingestion-run-now" id="ingestion-run-now-wrap" hidden>
+        <button class="btn btn-primary" id="ingestion-run-now" type="button">Run ingestion now</button>
+        <output class="ts-small" id="ingestion-run-now-state" aria-live="polite"></output>
+      </div>
       <div class="ingestion-metrics" id="ingestion-metrics" aria-label="Ingestion run totals">
         <div><span>Pending</span><strong id="ingestion-pending">—</strong></div>
         <div><span>Processing</span><strong id="ingestion-processing">—</strong></div>

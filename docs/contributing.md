@@ -25,6 +25,9 @@
 - Apply SQL changes through a numbered migration and update migration validation.
 - Never commit `.env`, credentials, refresh tokens, API keys, or private records.
 - Keep README and documentation claims aligned with code and CI.
+- Run `python dashboard/scripts/check_docs.py` and `python dashboard/scripts/check_api_docs.py` when changing documentation or API routes.
+- Update `docs/api.md` when adding, removing, or changing an API route; use the generated `/openapi.json` schema as the contract reference.
+- Keep examples illustrative and verify payloads, status codes, authorization, and side effects against route code/tests before documenting them.
 
 ## Pull request checklist
 

@@ -10,26 +10,30 @@ from fastapi import HTTPException
 from app.api import pipeline
 
 
-ADMIN = {"id": "11111111-1111-4111-8111-111111111111", "email": "admin@example.org"}
+ADMIN = {"id": "11111111-1111-4111-8111-111111111111", "email": "admin@example.org", "aal": "aal2"}
 TARGET = UUID("22222222-2222-4222-8222-222222222222")
 
 
 class RoleAdministrationHardeningTests(unittest.TestCase):
     def setUp(self):
         self.db = Mock()
-        self.db.scalar.return_value = "admin"
+        self.db.scalar.return_value = 1
         self.db.get.return_value = Mock(user_id=TARGET, role="admin")
         self.db.scalars.return_value.all.return_value = [Mock(user_id=TARGET, role="admin")]
 
     def call(self, role):
-        with patch.object(pipeline, "_worker", return_value=nullcontext(self.db)):
+        with (
+            patch.object(pipeline, "_worker", return_value=nullcontext(self.db)),
+            patch.object(pipeline, "_role", return_value="admin"),
+        ):
             return pipeline.set_role(pipeline.RoleRequest(user_id=TARGET, role=role), ADMIN)
 
-    def test_cannot_remove_last_admin(self):
-        with self.assertRaises(HTTPException) as raised:
-            self.call("viewer")
-        self.assertEqual(raised.exception.status_code, 409)
-        self.assertEqual(raised.exception.detail["code"], "last_admin")
+    def test_cannot_remove_or_demote_last_admin(self):
+        for role in ("viewer", None):
+            with self.subTest(role=role), self.assertRaises(HTTPException) as raised:
+                self.call(role)
+            self.assertEqual(raised.exception.status_code, 409)
+            self.assertEqual(raised.exception.detail["code"], "last_admin")
         self.db.commit.assert_not_called()
 
     def test_role_change_is_audited_and_committed(self):
@@ -37,6 +41,7 @@ class RoleAdministrationHardeningTests(unittest.TestCase):
             Mock(user_id=TARGET, role="admin"),
             Mock(user_id=UUID("33333333-3333-4333-8333-333333333333"), role="admin"),
         ]
+        self.db.scalar.return_value = 2
         with patch.object(pipeline, "record_audit") as audit:
             result = self.call("grant_writer")
         self.assertEqual(result, {"user_id": str(TARGET), "role": "grant_writer", "changed": True})
@@ -56,7 +61,10 @@ class RoleAdministrationHardeningTests(unittest.TestCase):
 
     def test_admin_cannot_demote_self(self):
         body = pipeline.RoleRequest(user_id=UUID(ADMIN["id"]), role="viewer")
-        with patch.object(pipeline, "_worker", return_value=nullcontext(self.db)):
+        with (
+            patch.object(pipeline, "_worker", return_value=nullcontext(self.db)),
+            patch.object(pipeline, "_role", return_value="admin"),
+        ):
             with self.assertRaises(HTTPException) as raised:
                 pipeline.set_role(body, ADMIN)
         self.assertEqual(raised.exception.status_code, 422)

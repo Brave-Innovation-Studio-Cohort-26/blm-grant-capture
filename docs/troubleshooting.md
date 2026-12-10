@@ -1,6 +1,6 @@
 # Troubleshooting
 
-> **Document control** — Last verified: 2026-11-17 | Applicable revision: `851b648` (source baseline; support contacts not configured in repository) | Audience: Foundation dashboard users and administrators | Owner: workspace support/service owner (individual/contact to be designated).
+> **Document control** — Last verified: 2026-12-09 | Applicable revision: `ez-v2-review` (repository source branch; support contacts not configured in repository) | Audience: Foundation dashboard users and administrators | Owner: workspace support/service owner (individual/contact to be designated).
 
 If an issue persists, contact the workspace administrator or the designated grant workflow owner. Include the dashboard section, grant title or application cycle, approximate time, and exact displayed error. Do not send passwords, session cookies, API keys, or sensitive source documents through an unapproved channel.
 
@@ -30,7 +30,7 @@ This repository does not contain individual names or approved contact channels. 
 | Application not visible | Check its cycle and whether it was created on the correct grant profile | Open the grant profile and review Applications by year; contact the workflow owner if it is still missing |
 | Payment cannot be recorded | Application must be approved and have an award; payment date cannot be future; total receipts cannot exceed award | Verify the decision, award amount, date, and previously recorded receipts |
 | Ingestion run failed or is dead-letter | Admin-only operational state; inspect last error and attempts | Ask an admin to inspect the source message and storage state before retrying |
-| New Gmail messages are not appearing quickly | Current Vercel config schedules one-message processing daily at 07:00 UTC; the endpoint processes no more than one message per invocation | This can leave a backlog. Contact the service owner; repeated daily runs do not necessarily clear an accumulating backlog |
+| New Gmail messages are not appearing quickly | Current repository Vercel config schedules one invocation daily at 07:00 UTC. Each invocation processes a bounded batch (default up to 5 eligible messages, subject to the 240-second time budget) | The default configured ceiling is up to 5 eligible messages per day, so a larger incoming volume can create a backlog. Contact the service owner to review backlog size, run failures, and hosting schedule activation. |
 | Report shows no records or export fails | Check cycle and date filters, sign-in, and whether application records exist | Clear filters, run the report again, then contact the administrator if it still fails |
 
 ## Safe escalation

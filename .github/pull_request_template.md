@@ -14,6 +14,11 @@ Describe what changed and why.
 - [ ] No secrets, tokens, credentials, or real grant-recipient personal data are committed.
 - [ ] Any database/schema change is additive or has a documented migration and rollback approach.
 
+## Documentation impact
+
+- [ ] User-facing behavior, API routes, permissions, configuration, or operational procedures changed; relevant docs were updated or the reason no update is needed is recorded.
+- [ ] Documentation control metadata (verification date, applicable revision, audience, owner) is current for every changed guide.
+
 ## Validation
 
 - [ ] Relevant automated tests pass.

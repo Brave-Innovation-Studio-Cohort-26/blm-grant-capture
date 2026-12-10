@@ -1,6 +1,6 @@
 # Foundation / project-owner demo walkthrough
 
-> **Document control** — Last verified: 2026-11-18 | Applicable revision: `139853a` (source baseline checked; no product release is declared) | Audience: Foundation leaders, project owners, and demo presenters | Owner: demo presenter / Foundation workflow owner (named owner and contact to be assigned).
+> **Document control** — Last verified: 2026-12-10 | Applicable revision: `5677272f336437547401b9a40ad292659c432b27` (repository baseline rechecked; no product release is declared) | Audience: Foundation leaders, project owners, and demo presenters | Owner: demo presenter / Foundation workflow owner (named owner and contact to be assigned).
 
 ## Purpose and audience
 
@@ -17,6 +17,18 @@ This is a presenter guide, not evidence that staging is deployed or that every w
 - Sign in before the meeting and confirm the dashboard, opportunity detail, pipeline, application, reporting, and audit views you intend to show are accessible to the presenter role.
 - Prepare a static screenshot or short explanation for any integration that has not passed a live acceptance run. Do not improvise a live Gmail/AI run during the core walkthrough.
 - Keep a separate technical contact available for environment or integration issues.
+
+## Presenter control sheet
+
+Before screen sharing, keep this sequence visible to the presenter (not on the shared screen):
+
+1. Confirm the environment banner/URL and the synthetic-data label.
+2. Confirm the account role and open only the pages used in the story.
+3. Keep the prepared opportunity/application record identifiers in private presenter notes.
+4. Keep the approved fallback screenshots or offline copy available locally.
+5. Agree on a technical stop signal with the operator. If a P0 safety or access issue appears, stop sharing rather than troubleshooting with sensitive data visible.
+
+The suggested sequence below totals 12 minutes. Treat the timings as a rehearsal target, not a promise that every screen or integration is available.
 
 ## Suggested 12-minute walkthrough
 
@@ -80,6 +92,21 @@ Invite feedback on:
 
 Capture decisions as requirements for review; do not treat discussion comments as approved policy without an identified decision owner.
 
+## Presenter handoffs and difficult questions
+
+Keep the Foundation presenter responsible for the business narrative and a technical operator responsible for environment/integration questions. The presenter should not improvise answers about security configuration, data retention, provider access, or recovery objectives.
+
+| Question or situation | Safe response |
+| --- | --- |
+| “Does this submit the application to the funder?” | “No. The platform records the team's application status; submission and receipt confirmation happen through the funder's process.” |
+| “Are these real opportunities or outcomes?” | “No. These records are clearly labeled synthetic and are used only to demonstrate the workflow.” |
+| “Can the system guarantee eligibility or award success?” | “No. It organizes source information; Foundation staff verify eligibility and make the decision.” |
+| “Is Gmail ingestion live?” | “We will only call it live if the separate provider acceptance run has been completed and evidenced. Otherwise, this walkthrough uses prepared records.” |
+| “Are these backups tested and recoverable?” | “That is a separate operational acceptance item. We will not claim recovery readiness without an isolated restore test.” |
+| “Can you change this rule now?” | “We will record the requested behavior and route it through the Foundation decision and change process rather than changing policy during the demo.” |
+
+If a question requires an unverified fact, capture it as a follow-up with an owner; do not guess.
+
 ## Suggested demo story and record labels
 
 Use a small set of clearly synthetic records to tell a coherent story. These are suggested labels only; they are not real funders or funding programs.
@@ -105,6 +132,16 @@ Use only program categories actually supported by the running UI. If a category 
 | A transition is blocked | Explain the validation/permission gate and show the prepared next-stage record. Do not change business rules during the meeting. |
 | A report is empty or export fails | Use an approved pre-generated example only if it is clearly labeled with its data date and synthetic/redacted status. |
 | A question concerns unapproved policy | Record it as a decision for the Foundation owner; do not promise a system behavior that has not been approved and implemented. |
+
+## Meeting close and follow-up capture
+
+Before ending the meeting, summarize:
+- What the audience saw working in the recorded environment.
+- What was shown using prepared evidence or offline material rather than a live integration.
+- Which workflow or policy decisions remain open.
+- Which issues are blockers versus follow-up enhancements.
+
+Record each follow-up with the question/request, decision owner, technical owner (if different), due date, and the evidence or requirement needed to close it. Do not label an item “accepted” unless the authorized Foundation decision owner explicitly approves it.
 
 ## After the meeting
 

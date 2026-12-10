@@ -30,7 +30,7 @@ This repository does not contain individual names or approved contact channels. 
 | Application not visible | Check its cycle and whether it was created on the correct grant profile | Open the grant profile and review Applications by year; contact the workflow owner if it is still missing |
 | Payment cannot be recorded | Application must be approved and have an award; payment date cannot be future; total receipts cannot exceed award | Verify the decision, award amount, date, and previously recorded receipts |
 | Ingestion run failed or is dead-letter | Admin-only operational state; inspect last error and attempts | Ask an admin to inspect the source message and storage state before retrying |
-| New Gmail messages are not appearing quickly | Current Vercel config schedules one-message processing daily at 07:00 UTC; the endpoint processes no more than one message per invocation | This can leave a backlog. Contact the service owner; repeated daily runs do not necessarily clear an accumulating backlog |
+| New Gmail messages are not appearing quickly | Ingestion runs weekly (Mondays 07:00 UTC) and processes up to `GMAIL_BATCH_SIZE` messages per run | Expected: new alerts appear after the next Monday run. To process sooner, an operator can use **Vercel → Settings → Cron Jobs → Run**. Confirm the message carries the `opportunities` Gmail label |
 | Report shows no records or export fails | Check cycle and date filters, sign-in, and whether application records exist | Clear filters, run the report again, then contact the administrator if it still fails |
 
 ## Safe escalation

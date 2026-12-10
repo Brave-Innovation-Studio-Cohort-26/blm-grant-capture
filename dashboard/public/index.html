@@ -107,6 +107,10 @@
         <p class="ts-micro muted">CSV, PDF, DOCX, XLSX or TXT · maximum 10 MB · CSV/XLSX should include a title or opportunity column</p>
         <button class="btn btn-primary" id="grant-import-preview" type="submit">Upload and preview</button>
       </form>
+      <div class="grant-import-pending" id="grant-import-pending" hidden>
+        <p class="ts-small"><strong>Awaiting review</strong> · results from the weekly Grant Finder agent and earlier uploads that were not confirmed yet</p>
+        <ul class="grant-import-pending-list" id="grant-import-pending-list"></ul>
+      </div>
       <output class="api-list-state" id="grant-import-state" aria-live="polite">Sign in with a contributor account to import grant records.</output>
       <div id="grant-import-preview-results" hidden>
         <p class="ts-small" id="grant-import-summary"></p>
@@ -300,7 +304,7 @@
   </form>
 </dialog>
 <output id="toast" class="toast" aria-live="polite"></output>
-<script src="live-app.js?v=set-password-link"></script>
+<script src="live-app.js?v=grant-finder-agent"></script>
 <script src="grant-lifecycle.js"></script>
 <script src="pipeline.js?v=pipeline-stage-navigation"></script>
 </body>

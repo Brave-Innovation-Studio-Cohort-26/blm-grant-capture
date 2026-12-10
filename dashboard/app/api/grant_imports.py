@@ -30,6 +30,7 @@ from app.pipeline import rules
 from app.pipeline.audit import record_audit
 
 router = APIRouter(prefix="/grant-imports", tags=["grant imports"])
+GRANT_FINDER_AGENT_PREFIX = "grant-finder-agent:"
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".csv", ".pdf", ".docx", ".xlsx", ".txt"}
 CSV_FIELDS = {
@@ -434,12 +435,46 @@ def list_imports(user: AuthenticatedUser, db: Session = Depends(get_db)) -> dict
             GrantImportBatch.status,
             GrantImportBatch.created_at,
             GrantImportBatch.preview_records,
+            GrantImportBatch.created_by,
         )
         .order_by(GrantImportBatch.created_at.desc())
         .limit(50)
     ).all()
     return {"items": [
         {"id": row.id, "filename": row.filename, "status": row.status,
-         "created_at": row.created_at, "record_count": len(row.preview_records)}
+         "created_at": row.created_at, "record_count": len(row.preview_records),
+         "source": _batch_source(row.created_by)}
         for row in rows
     ]}
+
+
+def _batch_source(created_by: str) -> str:
+    return "grant_finder_agent" if created_by.startswith(GRANT_FINDER_AGENT_PREFIX) else "upload"
+
+
+@router.get("/{batch_id}")
+def get_import(batch_id: int, user: AuthenticatedUser, db: Session = Depends(get_db)) -> dict:
+    """Load a saved preview so it can be reviewed and confirmed later."""
+    batch = db.execute(
+        select(
+            GrantImportBatch.id, GrantImportBatch.filename, GrantImportBatch.status,
+            GrantImportBatch.preview_records, GrantImportBatch.warnings,
+            GrantImportBatch.created_by, GrantImportBatch.created_at,
+        ).where(GrantImportBatch.id == batch_id)
+    ).one_or_none()
+    if batch is None:
+        raise HTTPException(404, "Import batch not found.")
+    # Previews store accepted-row warnings first, in record order, then rejected rows.
+    preview = list(batch.preview_records or [])
+    stored = [item for item in batch.warnings or [] if isinstance(item, dict)]
+    accepted_warnings, rejected_rows = stored[:len(preview)], stored[len(preview):]
+    records = []
+    for index, record in enumerate(preview):
+        entry = accepted_warnings[index] if index < len(accepted_warnings) else {}
+        records.append({"row": entry.get("row"), "record": record, "warnings": entry.get("warnings") or []})
+    return {
+        "batch_id": batch.id, "filename": batch.filename, "status": batch.status,
+        "source": _batch_source(batch.created_by), "created_at": batch.created_at,
+        "accepted": len(records), "rejected": len(rejected_rows),
+        "records": records, "rejected_rows": rejected_rows,
+    }

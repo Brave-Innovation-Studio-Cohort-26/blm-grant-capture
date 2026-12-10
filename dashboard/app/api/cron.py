@@ -35,3 +35,34 @@ def require_cron_secret(authorization: Annotated[str | None, Header()] = None) -
 @router.get("/ingest", dependencies=[Depends(require_cron_secret)])
 def ingest_batch() -> dict[str, str | int]:
     return run_batch()
+
+
+def _grant_finder_session_factory():
+    from app.db.database import get_worker_session_factory
+
+    try:
+        return get_worker_session_factory()
+    except (RuntimeError, ValueError) as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Write access is not configured",
+        ) from error
+
+
+@router.get("/grant-finder/start", dependencies=[Depends(require_cron_secret)])
+def grant_finder_start() -> dict:
+    """Start the weekly Grant Finder agent session (skipped if one is still running)."""
+    from app.grant_finder.agent_runs import GrantFinderNotConfigured, start_run
+
+    try:
+        return start_run(_grant_finder_session_factory())
+    except GrantFinderNotConfigured as error:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(error)) from error
+
+
+@router.get("/grant-finder/collect", dependencies=[Depends(require_cron_secret)])
+def grant_finder_collect() -> dict:
+    """Save finished Grant Finder sessions as import previews awaiting review."""
+    from app.grant_finder.agent_runs import collect_runs
+
+    return collect_runs(_grant_finder_session_factory())

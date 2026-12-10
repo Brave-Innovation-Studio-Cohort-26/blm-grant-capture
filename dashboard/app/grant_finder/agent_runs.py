@@ -19,6 +19,7 @@ import json
 import logging
 import re
 from datetime import date, datetime, timedelta, timezone
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Callable, Iterable
 
 from sqlalchemy import select
@@ -80,6 +81,14 @@ def kickoff_message(today: date) -> str:
     )
 
 
+def budget_cents(usd: str) -> str:
+    """The API takes amounts in minor units: "10" dollars becomes "1000" cents."""
+    cents = int((Decimal(usd) * 100).to_integral_value(rounding=ROUND_HALF_UP))
+    if cents <= 0:
+        raise ValueError("GRANT_FINDER_BUDGET_USD must be greater than zero")
+    return str(cents)
+
+
 def _client():
     import anthropic
 
@@ -128,7 +137,7 @@ def start_run(
         metadata={"source": "blm-grant-capture", "kind": "weekly-scan"},
         budget={
             "type": "limit",
-            "max_list_cost": {"amount": get_settings().grant_finder_budget_usd, "currency": "USD"},
+            "max_list_cost": {"amount": budget_cents(get_settings().grant_finder_budget_usd), "currency": "USD"},
         },
         initial_events=[{
             "type": "user.message",

@@ -9,7 +9,7 @@ The Grant Finder is a Claude Managed Agent ("Grant Finder for Brave Like Me") th
 | Job | Schedule (UTC) | What it does |
 |---|---|---|
 | `/api/cron/weekly` | Mondays 07:00 (2:00 AM Eastern) | Runs everything together: starts one Grant Finder agent session (skipped if a previous run is still in progress), collects any finished agent runs, then processes the Gmail alert backlog. Each step is independent, so one failing does not stop the others. Use **Run** on this job in Vercel to run everything by hand. |
-| `/api/cron/grant-finder/collect` | Daily 13:00 (8:00 AM Eastern) | For each finished session, reads the agent's final `grant-finder-json` block, validates every record with the bulk-import rules and saves a preview. |
+| `/api/cron/grant-finder/collect` | Mondays 13:00 (8:00 AM Eastern), six hours after the agent starts | For each finished session, reads the agent's final `grant-finder-json` block, validates every record with the bulk-import rules and saves a preview. |
 
 The individual endpoints `/api/cron/ingest` and `/api/cron/grant-finder/start` still exist for running one step alone, but are no longer scheduled.
 

@@ -12,7 +12,7 @@
     },
     {
       "path": "/api/cron/grant-finder/collect",
-      "schedule": "0 13 * * *"
+      "schedule": "0 13 * * 1"
     }
   ],
   "headers": [

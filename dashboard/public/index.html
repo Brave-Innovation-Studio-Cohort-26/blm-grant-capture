@@ -107,6 +107,10 @@
         <p class="ts-micro muted">CSV, PDF, DOCX, XLSX or TXT · maximum 10 MB · CSV/XLSX should include a title or opportunity column</p>
         <button class="btn btn-primary" id="grant-import-preview" type="submit">Upload and preview</button>
       </form>
+      <div class="grant-import-pending" id="grant-import-pending" hidden>
+        <p class="ts-small"><strong>Awaiting review</strong> · results from the weekly Grant Finder agent and earlier uploads that were not confirmed yet</p>
+        <ul class="grant-import-pending-list" id="grant-import-pending-list"></ul>
+      </div>
       <output class="api-list-state" id="grant-import-state" aria-live="polite">Sign in with a contributor account to import grant records.</output>
       <div id="grant-import-preview-results" hidden>
         <p class="ts-small" id="grant-import-summary"></p>
@@ -131,6 +135,10 @@
         <p class="ts-overline">PIPELINE OPERATIONS</p>
         <h2 class="ts-title-lg" id="ingestion-title">Ingestion activity</h2>
         <p class="ts-small">Recent scheduled worker runs and message outcomes.</p>
+      </div>
+      <div class="ingestion-run-now" id="ingestion-run-now-wrap" hidden>
+        <button class="btn btn-primary" id="ingestion-run-now" type="button" title="Starts the Grant Finder agent and processes new GrantStation emails, the same as the Monday run">Run ingestion now</button>
+        <output class="ts-small" id="ingestion-run-now-state" aria-live="polite"></output>
       </div>
       <div class="ingestion-metrics" id="ingestion-metrics" aria-label="Ingestion run totals">
         <div><span>Pending</span><strong id="ingestion-pending">—</strong></div>
@@ -286,8 +294,21 @@
   <section><h3 class="ts-title">Documents</h3><ul id="detail-documents" class="detail-list"></ul></section>
   <div class="dialog-actions"><button class="btn btn-outline detail-close" type="button">Close</button></div>
 </dialog>
+<dialog id="set-password-dialog" class="form-dialog" aria-labelledby="set-password-title">
+  <form id="set-password-form">
+    <div><p class="ts-overline">ACCOUNT</p><h2 class="ts-title-lg" id="set-password-title">Set your password</h2>
+      <p class="ts-small" id="set-password-intro">Choose a password to finish setting up your account.</p></div>
+    <label for="set-password-new">New password</label>
+    <input id="set-password-new" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+    <label for="set-password-confirm">Confirm password</label>
+    <input id="set-password-confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+    <p class="ts-small">At least 8 characters.</p>
+    <p class="ts-small" id="set-password-feedback" role="alert"></p>
+    <div class="dialog-actions"><button class="btn btn-primary" id="set-password-submit" type="submit">Save password and sign in</button></div>
+  </form>
+</dialog>
 <output id="toast" class="toast" aria-live="polite"></output>
-<script src="live-app.js?v=pipeline-stage-filter"></script>
+<script src="live-app.js?v=grant-finder-agent"></script>
 <script src="grant-lifecycle.js"></script>
 <script src="pipeline.js?v=pipeline-stage-navigation"></script>
 </body>

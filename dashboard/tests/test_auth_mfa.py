@@ -55,6 +55,14 @@ class SupabaseMfaTests(unittest.TestCase):
             user = auth.require_authenticated_user(request, Response())
         self.assertEqual(user["aal"], "aal2")
 
+    def test_status_with_no_enrolled_factors_returns_empty_list(self):
+        request = _request()
+        request.state.access_token = "validated-token"
+        # Supabase omits the "factors" key when nothing is enrolled.
+        with patch.object(auth, "_auth_request", return_value={"id": USER_ID}):
+            result = auth.mfa_status({"id": USER_ID, "aal": "aal1"}, request)
+        self.assertEqual(result, {"aal": "aal1", "factors": []})
+
     def test_status_returns_only_totp_factor_metadata(self):
         request = _request()
         request.state.access_token = "validated-token"
@@ -62,16 +70,21 @@ class SupabaseMfaTests(unittest.TestCase):
             auth,
             "_auth_request",
             return_value={
-                "all": [
+                "id": USER_ID,
+                "factors": [
                     {"id": str(FACTOR_ID), "factor_type": "totp", "status": "verified"},
                     {"id": "phone-factor", "factor_type": "phone", "status": "verified"},
-                ]
+                ],
             },
-        ):
+        ) as auth_request:
             result = auth.mfa_status(
                 {"id": USER_ID, "aal": "aal1"},
                 request,
             )
+        # Supabase Auth exposes factors on GET /user; GET /factors returns 405.
+        auth_request.assert_called_once_with(
+            "user", method="GET", access_token="validated-token"
+        )
         self.assertEqual(result, {
             "aal": "aal1",
             "factors": [{
@@ -80,6 +93,62 @@ class SupabaseMfaTests(unittest.TestCase):
                 "status": "verified",
             }],
         })
+
+    def test_enrollment_wraps_raw_svg_from_supabase_rest_api(self):
+        # The REST API returns bare SVG; only supabase-js adds the data: prefix.
+        request = _request()
+        request.state.access_token = "validated-token"
+        raw_svg = '<svg xmlns="http://www.w3.org/2000/svg"><path fill="#000" d="M0 0h1v1H0z"/></svg>'
+        responses = [
+            {"id": USER_ID},  # GET /user: nothing enrolled yet
+            {"id": str(FACTOR_ID), "totp": {"qr_code": raw_svg, "secret": "s3cret"}},
+        ]
+        with patch.object(auth, "_auth_request", side_effect=responses):
+            response = auth.enroll_mfa(
+                auth.MfaEnrollRequest(friendly_name="Work phone"),
+                request,
+                {"id": USER_ID, "aal": "aal1"},
+            )
+        self.assertTrue(response["qr_code"].startswith("data:image/svg+xml"))
+        self.assertNotIn("#", response["qr_code"])  # a raw '#' would truncate the data URL
+        self.assertIn("%3Csvg", response["qr_code"])
+
+    def test_enrollment_removes_unfinished_factor_but_keeps_verified(self):
+        request = _request()
+        request.state.access_token = "validated-token"
+        responses = [
+            {"id": USER_ID, "factors": [
+                {"id": "stale", "factor_type": "totp", "status": "unverified"},
+                {"id": "kept", "factor_type": "totp", "status": "verified"},
+            ]},
+            {"id": "stale"},  # DELETE /factors/stale
+            {"id": str(FACTOR_ID), "totp": {"qr_code": "data:image/svg+xml;utf-8,x", "secret": "s"}},
+        ]
+        with patch.object(auth, "_auth_request", side_effect=responses) as auth_request:
+            auth.enroll_mfa(
+                auth.MfaEnrollRequest(friendly_name="Work phone"),
+                request,
+                {"id": USER_ID, "aal": "aal1"},
+            )
+        deletes = [c for c in auth_request.call_args_list if c.kwargs.get("method") == "DELETE"]
+        self.assertEqual(len(deletes), 1)
+        self.assertEqual(deletes[0].args[0], "factors/stale")
+
+    def test_enrollment_rejects_non_svg_qr_code(self):
+        request = _request()
+        request.state.access_token = "validated-token"
+        responses = [
+            {"id": USER_ID},
+            {"id": str(FACTOR_ID), "totp": {"qr_code": "<script>alert(1)</script>", "secret": "s"}},
+        ]
+        with patch.object(auth, "_auth_request", side_effect=responses):
+            with self.assertRaises(auth.HTTPException) as raised:
+                auth.enroll_mfa(
+                    auth.MfaEnrollRequest(friendly_name="Work phone"),
+                    request,
+                    {"id": USER_ID, "aal": "aal1"},
+                )
+        self.assertEqual(raised.exception.status_code, 502)
 
     def test_enrollment_returns_qr_and_secret_without_logging_them(self):
         request = _request()

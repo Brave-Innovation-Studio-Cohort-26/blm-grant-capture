@@ -176,6 +176,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .card-pad { padding: var(--pad-card); display: flex; flex-direction: column; gap: 20px; }
 .card-head { display: flex; flex-direction: column; gap: 6px; }
 .card-head .ts-micro, .card-head .ts-small { color: var(--color-muted); }
+.ingestion-run-now { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.ingestion-run-now[hidden] { display: none; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-card); }
 .section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .section-heading .scope { font-size: 11px; color: var(--color-muted); }
@@ -530,3 +532,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .grant-import-form input[type="file"] { width: 100%; min-width: 0; max-width: 100%; }
   .grant-import-form .btn { justify-content: center; }
 }
+
+.grant-import-pending { margin-top: 14px; min-width: 0; max-width: 100%; }
+.grant-import-pending-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.grant-import-pending-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; overflow-wrap: anywhere; }

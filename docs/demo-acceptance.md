@@ -84,7 +84,7 @@ Use [the Foundation demo walkthrough](foundation-demo-guide.md).
 - [ ] Retry and dead-letter behavior are exercised with controlled test failures.
 - [ ] Backlog monitoring and operator escalation are documented.
 
-**Important:** repository configuration currently specifies a daily Vercel Cron schedule at 07:00 UTC. The ingestion endpoint supports a bounded batch (default up to five messages and a 240-second time budget), but repository configuration alone does not prove the schedule is deployed or active. Do not claim live ingestion acceptance until it has been run and evidenced.
+**Important:** repository configuration specifies a weekly Vercel Cron schedule (Mondays, 07:00 UTC). The ingestion endpoint supports a bounded batch (default up to five messages and a 240-second time budget), but repository configuration alone does not prove the schedule is deployed or active. Do not claim live ingestion acceptance until it has been run and evidenced.
 
 ## P1 — Hosting and operational readiness
 

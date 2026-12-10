@@ -4,7 +4,7 @@
 
 ## Vercel
 
-The repository configures `dashboard/app/main.py` as the serverless FastAPI app. The current `dashboard/vercel.json` schedule requests `/api/cron/ingest` daily at 07:00 UTC. This is repository configuration, not a guarantee that a Vercel project has deployed it, enabled Cron, or is successfully invoking it. Each invocation processes a bounded batch: by default, up to 5 eligible messages, subject to the configured 240-second batch time budget. The current repository schedule requests one invocation daily at 07:00 UTC, so the default configured ceiling is 5 messages/day. This is repository configuration, not proof that the hosted Cron is active or healthy.
+The repository configures `dashboard/app/main.py` as the serverless FastAPI app. The `dashboard/vercel.json` schedule requests `/api/cron/weekly` on Mondays at 07:00 UTC (`0 7 * * 1`), which starts the Grant Finder agent, collects finished agent runs and then runs Gmail ingestion in one invocation (see [grant-finder-agent.md](grant-finder-agent.md)); `/api/cron/grant-finder/collect` runs Mondays at 13:00 UTC, giving the agent six hours to finish; the next weekly run also collects anything still outstanding. `/api/cron/ingest` remains available for an ingestion-only run. This is repository configuration, not a guarantee that a Vercel project has deployed it, enabled Cron, or is successfully invoking it. Each invocation processes up to `GMAIL_BATCH_SIZE` labelled messages (production: 20) within `GMAIL_BATCH_TIME_BUDGET_SECONDS` (production: 270). Vercel sends `CRON_SECRET` as a bearer token on scheduled invocations; the route rejects requests without it. To run everything by hand, use **Settings → Cron Jobs → Run** on `/api/cron/weekly` in Vercel.
 
 Before deployment:
 

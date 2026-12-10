@@ -3,6 +3,7 @@
 from app.db.models.document import Document
 from app.db.models.ingestion_run import IngestionRun
 from app.db.models.grant_finder_import import GrantFinderRecord, GrantImportBatch
+from app.db.models.grant_finder_run import GrantFinderRun
 from app.db.models.application import ApplicationStatusEvent, GrantApplication, GrantReceipt
 from app.db.models.opportunity import Opportunity
 from app.db.models.pipeline import AuditEvent, PipelineTask, StageEvent, UserRole
@@ -14,6 +15,7 @@ __all__ = [
     "ApplicationStatusEvent",
     "GrantApplication",
     "GrantFinderRecord",
+    "GrantFinderRun",
     "GrantImportBatch",
     "GrantReceipt",
     "IngestionRun",

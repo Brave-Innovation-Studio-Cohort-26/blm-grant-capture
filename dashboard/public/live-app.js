@@ -177,6 +177,7 @@
     ingestionRuns = [];
     ingestionSummary = null;
     ingestionRunsError = "Sign in to view ingestion history.";
+    $("#ingestion-run-now-wrap").hidden = true;
     $("#api-signout").hidden = true;
     renderIngestionRuns();
   }
@@ -279,13 +280,18 @@
       state.innerHTML = "<p>" + esc(apiError) + (apiBase ? '</p><form id="api-signin" class="api-signin">'
         + '<label for="api-email">Email</label><input id="api-email" name="email" type="email" autocomplete="username" required>'
         + '<label for="api-password">Password</label><input id="api-password" name="password" type="password" autocomplete="current-password" required>'
-        + '<button class="btn btn-primary" type="submit">Sign in</button></form>' : "</p>")
+        + '<button class="btn btn-primary" type="submit">Sign in</button>'
+        + '<button class="btn btn-outline" id="api-forgot-password" type="button">Forgot password?</button></form>' : "</p>")
         + ' <button class="btn btn-outline" id="api-retry" type="button">Retry</button>';
       var signInForm = $("#api-signin");
       if (signInForm) signInForm.addEventListener("submit", function (event) {
         event.preventDefault();
         var form = new FormData(event.currentTarget);
         void signIn(form.get("email"), form.get("password"));
+      });
+      var forgotButton = $("#api-forgot-password");
+      if (forgotButton) forgotButton.addEventListener("click", function () {
+        void requestPasswordReset($("#api-email").value, forgotButton);
       });
       $("#api-retry").addEventListener("click", function () { void loadOpportunities(); });
       return;
@@ -353,6 +359,66 @@
     renderIngestionRuns();
   }
 
+  // Admins get a button that runs the same bounded batch as the weekly cron.
+  async function loadRunNowAccess() {
+    var wrap = $("#ingestion-run-now-wrap");
+    try {
+      var response = await fetch(apiBase + "/pipeline/me", {
+        credentials: "include",
+        headers: { Accept: "application/json" }
+      });
+      var me = response.ok ? await response.json() : null;
+      wrap.hidden = !(me && me.permissions && me.permissions.admin);
+    } catch (_) {
+      wrap.hidden = true;
+    }
+  }
+
+  function runSummary(payload) {
+    var gmail = payload.gmail_ingestion || {};
+    var start = payload.grant_finder_start || {};
+    var collect = payload.grant_finder_collect || {};
+    var emails = gmail.status === "error" ? "Gmail ingestion failed."
+      : gmail.attempted ? "Emails: " + gmail.processed + " processed, " + gmail.failed + " failed."
+      : "Emails: none new.";
+    var finder = start.status === "started" ? "Grant Finder started; results arrive as import previews when it finishes."
+      : start.status === "skipped" ? "Grant Finder is already running."
+      : start.status === "not_configured" ? "Grant Finder is not configured."
+      : "Grant Finder could not start.";
+    var collected = collect.checked ? " Checked " + collect.checked + " earlier Grant Finder run(s)." : "";
+    return "Done. " + emails + " " + finder + collected;
+  }
+
+  async function runIngestionNow() {
+    var button = $("#ingestion-run-now");
+    var state = $("#ingestion-run-now-state");
+    button.disabled = true;
+    state.textContent = "Starting Grant Finder and checking Gmail. This can take a few minutes.";
+    try {
+      var response = await fetch(apiBase + "/ingestion-runs/run", {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" }
+      });
+      var payload = await response.json().catch(function () { return {}; });
+      if (!response.ok) {
+        throw new Error(payload.detail && typeof payload.detail === "string"
+          ? payload.detail
+          : "The run could not start (HTTP " + response.status + ").");
+      }
+      state.textContent = runSummary(payload);
+    } catch (error) {
+      state.textContent = error instanceof TypeError
+        ? "Could not reach the ingestion API."
+        : error.message;
+    } finally {
+      button.disabled = false;
+      void loadIngestionRuns();
+    }
+  }
+
+  $("#ingestion-run-now").addEventListener("click", function () { void runIngestionNow(); });
+
   async function loadOpportunities() {
     if (!apiBase) {
       apiError = "The API endpoint is not configured securely. Ask the administrator to configure it.";
@@ -403,6 +469,7 @@
         window.dispatchEvent(new CustomEvent("grant-authenticated"));
       }
       void loadIngestionRuns();
+      void loadRunNowAccess();
     } catch (error) {
       if (currentRequest !== requestNumber) return;
       apiError = error instanceof TypeError
@@ -551,7 +618,12 @@
   });
 
   $("#api-mfa-enroll").addEventListener("click", async function () {
+    var button = this;
     var feedback = $("#api-mfa-feedback");
+    // Ignore repeat clicks while a request is in flight: a second enrollment
+    // started in parallel collides with the first one's name in Supabase.
+    if (button.disabled) return;
+    button.disabled = true;
     feedback.textContent = "";
     try {
       var response = await fetch(apiBase + "/auth/mfa/enroll", {
@@ -578,6 +650,8 @@
       feedback.textContent = error instanceof TypeError
         ? "Could not reach the authenticator service."
         : error.message;
+    } finally {
+      button.disabled = false;
     }
   });
 
@@ -637,12 +711,68 @@
 
   window.addEventListener("grant-authenticated", function () {
     $("#grant-import-state").textContent = "Choose a file to prepare a reviewable import preview.";
+    loadPendingImports();
   });
   window.addEventListener("grant-signed-out", function () {
     $("#grant-import-state").textContent = "Sign in with a contributor account to import grant records.";
     $("#grant-import-preview-results").hidden = true;
+    $("#grant-import-pending").hidden = true;
+    $("#grant-import-pending-list").replaceChildren();
     grantImportBatchId = null;
   });
+
+  async function loadPendingImports() {
+    if (!apiBase) return;
+    try {
+      var response = await fetch(apiBase + "/grant-imports", {
+        credentials: "include", headers: { Accept: "application/json" }
+      });
+      if (!response.ok) return;
+      var payload = await response.json();
+      var pending = (payload.items || []).filter(function (item) { return item.status === "preview"; });
+      var list = $("#grant-import-pending-list");
+      list.replaceChildren();
+      pending.forEach(function (item) {
+        var li = document.createElement("li");
+        var label = document.createElement("span");
+        var when = item.created_at ? new Date(item.created_at).toLocaleDateString() : "";
+        label.textContent = (item.source === "grant_finder_agent" ? "Grant Finder agent" : "Upload")
+          + " · " + item.record_count + " records · " + when + " · " + item.filename;
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn";
+        button.textContent = "Review";
+        button.addEventListener("click", function () { openPendingImport(item.id, button); });
+        li.append(label, button);
+        list.appendChild(li);
+      });
+      $("#grant-import-pending").hidden = pending.length === 0;
+    } catch (error) {
+      $("#grant-import-pending").hidden = true;
+    }
+  }
+
+  async function openPendingImport(batchId, button) {
+    var state = $("#grant-import-state");
+    button.disabled = true;
+    state.textContent = "Loading the saved preview…";
+    try {
+      var response = await fetch(apiBase + "/grant-imports/" + encodeURIComponent(batchId), {
+        credentials: "include", headers: { Accept: "application/json" }
+      });
+      var payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Could not load the preview (HTTP " + response.status + ").");
+      grantImportBatchId = payload.batch_id;
+      renderGrantImportPreview(payload);
+      state.textContent = "Review these records, then confirm to save them. Nothing has been written to the opportunities table yet.";
+      $("#grant-import-preview-results").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch (error) {
+      state.textContent = error.message || "Could not load the saved preview.";
+      grantImportBatchId = null;
+    } finally {
+      button.disabled = false;
+    }
+  }
 
   var grantImportBatchId = null;
   var grantImportPreviewButton = $("#grant-import-preview");
@@ -731,6 +861,7 @@
       $("#grant-import-file").value = "";
       grantImportBatchId = null;
       apiOffset = 0;
+      loadPendingImports();
       await loadOpportunities();
     } catch (error) {
       $("#grant-import-state").textContent = error.message || "Could not save this import.";
@@ -738,5 +869,117 @@
     }
   });
 
-  void loadOpportunities();
+  // Invite and password-reset emails from Supabase Auth land here with one-time
+  // tokens (or an error) in the URL fragment. Read them once, then remove them
+  // from the address bar and history so they are not bookmarked or shared.
+  var pendingAuthLink = null;
+
+  function readAuthLink() {
+    var hash = window.location.hash.replace(/^#/, "");
+    if (!hash || hash.indexOf("=") === -1) return null;
+    var params = new URLSearchParams(hash);
+    var linkType = params.get("type");
+    var error = params.get("error_description") || params.get("error");
+    if (!error && !(params.get("access_token") && (linkType === "invite" || linkType === "recovery"))) {
+      return null;
+    }
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (error) return { error: error.replace(/\+/g, " ") };
+    return {
+      type: linkType,
+      accessToken: params.get("access_token"),
+      refreshToken: params.get("refresh_token") || ""
+    };
+  }
+
+  function openSetPassword(link) {
+    pendingAuthLink = link;
+    $("#set-password-intro").textContent = link.type === "recovery"
+      ? "Choose a new password for your account."
+      : "Welcome. Choose a password to finish setting up your account.";
+    $("#set-password-feedback").textContent = "";
+    $("#set-password-form").reset();
+    $("#set-password-dialog").showModal();
+    $("#set-password-new").focus();
+  }
+
+  async function requestPasswordReset(email, button) {
+    email = String(email || "").trim();
+    if (!email) {
+      notify("Enter your email address first, then choose Forgot password.");
+      $("#api-email").focus();
+      return;
+    }
+    button.disabled = true;
+    try {
+      var response = await fetch(apiBase + "/auth/password/recover", {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email })
+      });
+      notify(response.ok
+        ? "If that address has an account, a reset link is on its way."
+        : "Could not send a reset link right now (HTTP " + response.status + "). Try again shortly.");
+    } catch (error) {
+      notify("Could not reach the sign-in service.");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  $("#set-password-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var feedback = $("#set-password-feedback");
+    var submit = $("#set-password-submit");
+    var password = $("#set-password-new").value;
+    feedback.textContent = "";
+    if (password.length < 8) {
+      feedback.textContent = "Use at least 8 characters.";
+      return;
+    }
+    if (password !== $("#set-password-confirm").value) {
+      feedback.textContent = "The two passwords do not match.";
+      return;
+    }
+    if (!pendingAuthLink || submit.disabled) return;
+    submit.disabled = true;
+    try {
+      var response = await fetch(apiBase + "/auth/password/accept", {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          access_token: pendingAuthLink.accessToken,
+          refresh_token: pendingAuthLink.refreshToken,
+          password: password
+        })
+      });
+      if (!response.ok) throw new Error(await responseError(response, "Could not save your password"));
+      pendingAuthLink = null;
+      $("#set-password-form").reset();
+      $("#set-password-dialog").close();
+      notify("Password saved. You are signed in.");
+      mfaStatus = null;
+      apiOffset = 0;
+      apiError = "";
+      await loadOpportunities();
+    } catch (error) {
+      feedback.textContent = error instanceof TypeError
+        ? "Could not reach the sign-in service."
+        : error.message;
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  var authLink = readAuthLink();
+  if (authLink && authLink.error) {
+    apiError = "That email link did not work: " + authLink.error
+      + ". Ask an admin for a new invite, or use Forgot password to get a new link.";
+    renderOpportunities();
+  } else {
+    if (authLink) openSetPassword(authLink);
+    void loadOpportunities();
+  }
 })();

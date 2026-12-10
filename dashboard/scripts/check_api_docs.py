@@ -21,9 +21,11 @@ def same_route_shape(documented: str, actual: str) -> bool:
     if len(left) != len(right):
         return False
     return all(
-        (a.startswith("{") and a.endswith("}") and b.startswith("{") and b.endswith("}"))
-        or a == b
-        or (a.isdigit() and b.startswith("{") and b.endswith("}"))
+        (
+            (a.startswith("{") and a.endswith("}") and b.startswith("{") and b.endswith("}"))
+            or a == b
+            or (a.isdigit() and b.startswith("{") and b.endswith("}"))
+        )
         for a, b in zip(left, right)
     )
 

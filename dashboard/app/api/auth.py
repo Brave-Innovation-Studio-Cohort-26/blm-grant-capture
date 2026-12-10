@@ -6,7 +6,7 @@ import base64
 import json
 import logging
 from typing import Annotated, Any
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 from uuid import UUID
 
 import httpx
@@ -32,6 +32,18 @@ class AuthUserResponse(BaseModel):
     id: str
     email: str | None = None
     aal: str = "aal1"
+
+
+class PasswordAcceptRequest(BaseModel):
+    """One-time tokens from a Supabase invite or recovery link plus the new password."""
+
+    access_token: str = Field(min_length=20, max_length=8192)
+    refresh_token: str = Field(min_length=1, max_length=1024)
+    password: str = Field(min_length=8, max_length=72)
+
+
+class PasswordRecoverRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
 
 
 class MfaEnrollRequest(BaseModel):
@@ -286,6 +298,57 @@ def login(
     )
 
 
+@router.post("/password/accept")
+def accept_password(
+    body: PasswordAcceptRequest,
+    request: Request,
+    response: Response,
+) -> AuthUserResponse:
+    """Set a password from an invite or recovery link, then start a normal session.
+
+    Supabase puts one-time session tokens in the link's URL fragment. The browser
+    sends them here once; they are used to set the password and are never stored.
+    """
+    try:
+        updated = _auth_request(
+            "user",
+            method="PUT",
+            payload={"password": body.password},
+            access_token=body.access_token,
+        )
+    except AuthRejected as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "This link has expired or was already used, or the password was not "
+                "accepted. Ask an admin for a new invite, or request a new reset link."
+            ),
+        ) from error
+    email = updated.get("email")
+    if not isinstance(email, str) or not email:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Supabase Auth returned an incomplete user profile.",
+        )
+    # Sign in with the new password so the session comes from the normal login
+    # flow (and its cookies), not from the tokens that travelled in the link.
+    return login(LoginRequest(email=email, password=body.password), request, response)
+
+
+@router.post("/password/recover", status_code=status.HTTP_202_ACCEPTED)
+def recover_password(body: PasswordRecoverRequest) -> dict[str, str]:
+    """Ask Supabase to email a password reset link.
+
+    Always answers the same way so the endpoint cannot be used to discover which
+    email addresses have accounts.
+    """
+    try:
+        _auth_request("recover", payload={"email": body.email.strip()})
+    except AuthRejected:
+        pass
+    return {"status": "If that address has an account, a reset link is on its way."}
+
+
 @router.get("/me")
 def current_user(user: AuthenticatedUser) -> AuthUserResponse:
     return AuthUserResponse(id=user["id"], email=user.get("email"), aal=user["aal"])
@@ -302,15 +365,20 @@ def _access_token(request: Request) -> str:
 
 
 def _totp_factors(access_token: str) -> list[dict[str, str]]:
+    # Supabase Auth has no list endpoint for factors (GET /factors returns 405);
+    # a user's enrolled factors are returned on GET /user under "factors".
     try:
-        result = _auth_request("factors", method="GET", access_token=access_token)
+        result = _auth_request("user", method="GET", access_token=access_token)
     except AuthRejected as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="The Supabase Auth session could not be verified.",
         ) from error
 
-    raw_factors = result.get("all", result.get("factors", result.get("totp")))
+    # The key is omitted entirely when the user has no enrolled factors.
+    raw_factors = result.get("factors")
+    if raw_factors is None:
+        raw_factors = []
     if not isinstance(raw_factors, list):
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -341,17 +409,54 @@ def mfa_status(user: AuthenticatedUser, request: Request) -> dict:
     return {"aal": user["aal"], "factors": _totp_factors(access_token)}
 
 
+def _qr_code_data_url(qr_code: object) -> str | None:
+    """Return the enrollment QR code as an SVG data URL.
+
+    The Supabase Auth REST API returns the QR code as raw SVG markup; only the
+    supabase-js client adds the ``data:image/svg+xml`` prefix. Accept both so
+    the dashboard can show it in an <img> tag.
+    """
+    if not isinstance(qr_code, str):
+        return None
+    if qr_code.startswith("data:image/svg+xml"):
+        return qr_code
+    markup = qr_code.lstrip()
+    if markup.startswith("<svg") or (markup.startswith("<?xml") and "<svg" in markup):
+        return "data:image/svg+xml;charset=utf-8," + quote(markup, safe="")
+    return None
+
+
+def _remove_unfinished_totp_factors(access_token: str) -> None:
+    """Delete TOTP factors that were started but never verified.
+
+    An abandoned enrollment keeps its friendly name, so a new attempt with the
+    same name is rejected (mfa_factor_name_conflict). Verified factors are
+    never touched.
+    """
+    for factor in _totp_factors(access_token):
+        if factor["status"] == "verified":
+            continue
+        try:
+            _auth_request(
+                f"factors/{factor['id']}", method="DELETE", access_token=access_token
+            )
+        except AuthRejected:
+            log.warning("Could not remove an unfinished MFA enrollment.")
+
+
 @router.post("/mfa/enroll")
 def enroll_mfa(
     body: MfaEnrollRequest,
     request: Request,
     _: AuthenticatedUser,
 ) -> dict:
+    access_token = _access_token(request)
+    _remove_unfinished_totp_factors(access_token)
     try:
         result = _auth_request(
             "factors",
             payload={"factor_type": "totp", "friendly_name": body.friendly_name},
-            access_token=_access_token(request),
+            access_token=access_token,
         )
     except AuthRejected as error:
         raise HTTPException(
@@ -360,11 +465,11 @@ def enroll_mfa(
         ) from error
     totp = result.get("totp")
     factor_id = result.get("id")
+    qr_code = _qr_code_data_url(totp.get("qr_code") if isinstance(totp, dict) else None)
     if (
         not isinstance(factor_id, str)
         or not isinstance(totp, dict)
-        or not isinstance(totp.get("qr_code"), str)
-        or not totp["qr_code"].startswith("data:image/svg+xml")
+        or qr_code is None
         or not isinstance(totp.get("secret"), str)
     ):
         raise HTTPException(
@@ -373,7 +478,7 @@ def enroll_mfa(
         )
     return {
         "factor_id": factor_id,
-        "qr_code": totp["qr_code"],
+        "qr_code": qr_code,
         "secret": totp["secret"],
     }
 

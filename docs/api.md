@@ -198,8 +198,11 @@ All entries below require an authenticated user session unless stated otherwise.
 | `POST /api/applications/{id}/receipts` | Grant writer | Requires approved award and valid receipt amount/date |
 | `POST /api/pipeline/roles` | Admin | `role: null` removes explicit role assignment (default becomes Viewer); an admin cannot remove their own admin role |
 | `POST /api/pipeline/imports/legacy-backup` | Admin | One-time legacy backup import |
+| `POST /api/ingestion-runs/run` | Admin | Runs the weekly jobs now (Grant Finder start and collect, then a bounded Gmail batch), the same as `GET /api/cron/weekly` |
 | `POST /api/ingestion-runs/{message_id}/retry` | Admin | Only failed/dead-letter runs |
 | `GET /api/cron/ingest` | Bearer `CRON_SECRET` | Service credential, not an end-user role; processes a bounded batch (default up to 5 messages) |
+| `GET /api/cron/weekly` | Bearer `CRON_SECRET` | Service credential; starts the Grant Finder agent, collects finished agent runs, then runs a Gmail ingestion batch |
+| `GET /api/cron/grant-finder/start`, `GET /api/cron/grant-finder/collect` | Bearer `CRON_SECRET` | Service credential; start one Grant Finder agent session / stage finished sessions as import previews |
 
 `GET /api/pipeline/roles` is also admin-only. `GET /api/ingestion-runs` and other business reads require authentication but are available to all application roles.
 
@@ -233,6 +236,7 @@ The pipeline CSV export, audit-event read, and import endpoints have additional 
 - `GET /api/reports/portfolio` accepts optional `cycle`, `start_date`, and `end_date`. The date range filters using submitted date, or created date if not submitted.
 - `GET /api/reports/portfolio.csv` applies the same filters and returns a CSV attachment.
 - `GET /api/ingestion-runs?limit=20` lists recent runs for an authenticated user.
+- `POST /api/ingestion-runs/run` requires admin role and runs the weekly jobs immediately: it starts the Grant Finder agent (skipped while a session is still running), collects finished agent runs as import previews, then processes a bounded Gmail batch. The dashboard's **Run ingestion now** button calls it. Each click can start a paid Grant Finder agent session. Messages are claimed row by row, so an overlapping cron run cannot process the same email twice.
 - `POST /api/ingestion-runs/{message_id}/retry` requires admin role and only accepts `failed` or `dead_letter` runs.
 - `GET /api/pipeline/roles` and `POST /api/pipeline/roles` provide admin-only role administration.
 - `GET /api/cron/ingest` requires a bearer cron secret and processes a bounded batch (default up to 5 eligible messages, subject to the configured time budget).

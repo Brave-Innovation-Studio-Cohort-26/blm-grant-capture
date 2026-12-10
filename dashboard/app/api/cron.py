@@ -77,9 +77,14 @@ WEEKLY_TIME_BUDGET_SECONDS = 270
 
 @router.get("/weekly", dependencies=[Depends(require_cron_secret)])
 def weekly_run() -> dict:
+    return run_weekly_jobs()
+
+
+def run_weekly_jobs() -> dict:
     """Run every weekly job together: start the Grant Finder agent, collect any
     finished agent runs, then process the Gmail alert backlog.
 
+    Shared by the Monday cron and the dashboard's admin-only Run now button.
     Each step is independent; one failing does not stop the others.
     """
     import time

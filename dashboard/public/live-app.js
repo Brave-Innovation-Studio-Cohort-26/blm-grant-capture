@@ -374,11 +374,26 @@
     }
   }
 
+  function runSummary(payload) {
+    var gmail = payload.gmail_ingestion || {};
+    var start = payload.grant_finder_start || {};
+    var collect = payload.grant_finder_collect || {};
+    var emails = gmail.status === "error" ? "Gmail ingestion failed."
+      : gmail.attempted ? "Emails: " + gmail.processed + " processed, " + gmail.failed + " failed."
+      : "Emails: none new.";
+    var finder = start.status === "started" ? "Grant Finder started; results arrive as import previews when it finishes."
+      : start.status === "skipped" ? "Grant Finder is already running."
+      : start.status === "not_configured" ? "Grant Finder is not configured."
+      : "Grant Finder could not start.";
+    var collected = collect.checked ? " Checked " + collect.checked + " earlier Grant Finder run(s)." : "";
+    return "Done. " + emails + " " + finder + collected;
+  }
+
   async function runIngestionNow() {
     var button = $("#ingestion-run-now");
     var state = $("#ingestion-run-now-state");
     button.disabled = true;
-    state.textContent = "Running. This can take a few minutes.";
+    state.textContent = "Starting Grant Finder and checking Gmail. This can take a few minutes.";
     try {
       var response = await fetch(apiBase + "/ingestion-runs/run", {
         method: "POST",
@@ -391,9 +406,7 @@
           ? payload.detail
           : "The run could not start (HTTP " + response.status + ").");
       }
-      state.textContent = payload.attempted
-        ? "Done: " + payload.processed + " processed, " + payload.failed + " failed."
-        : "Done: no new emails to process.";
+      state.textContent = runSummary(payload);
     } catch (error) {
       state.textContent = error instanceof TypeError
         ? "Could not reach the ingestion API."

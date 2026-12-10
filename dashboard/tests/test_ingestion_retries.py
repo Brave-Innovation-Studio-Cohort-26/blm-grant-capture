@@ -119,19 +119,22 @@ class ManualRunTests(unittest.TestCase):
         def worker():
             yield db
 
-        batch = {"status": "processed", "processed": 2, "failed": 0, "attempted": 2, "message": "ok"}
+        weekly = {"grant_finder_start": {"status": "started"},
+                  "grant_finder_collect": {"checked": 0, "results": []},
+                  "gmail_ingestion": {"status": "processed", "processed": 2, "failed": 0, "attempted": 2}}
         with (
             patch.object(ingestion, "_worker", worker),
-            patch.object(ingestion, "run_batch", return_value=batch) as run_batch,
+            patch.object(ingestion.cron, "run_weekly_jobs", return_value=weekly) as run_weekly,
         ):
             result = ingestion.run_ingestion_now({"id": "11111111-1111-4111-8111-111111111111"})
-        return result, run_batch
+        return result, run_weekly
 
-    def test_admin_runs_one_bounded_batch(self):
-        result, run_batch = self._invoke("admin")
+    def test_admin_runs_the_same_jobs_as_the_weekly_cron(self):
+        result, run_weekly = self._invoke("admin")
 
-        self.assertEqual(result["processed"], 2)
-        run_batch.assert_called_once_with()
+        self.assertEqual(result["gmail_ingestion"]["processed"], 2)
+        self.assertEqual(result["grant_finder_start"]["status"], "started")
+        run_weekly.assert_called_once_with()
 
     def test_non_admin_cannot_run(self):
         for role in ("viewer", "contributor", "grant_writer", None):

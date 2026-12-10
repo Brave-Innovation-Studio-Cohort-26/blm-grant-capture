@@ -11,7 +11,7 @@ from app.api.auth import AuthenticatedUser
 from app.api.schemas import IngestionRunListResponse
 from app.db.database import get_db, get_worker_session_factory
 from app.db.models import IngestionRun, UserRole
-from app.orchestration.process_scheduled_message import run_batch
+from app.api import cron
 
 router = APIRouter(prefix="/ingestion-runs", tags=["ingestion"])
 
@@ -72,15 +72,16 @@ def _require_admin(db: Session, user: dict, action: str) -> None:
 
 
 @router.post("/run")
-def run_ingestion_now(user: AuthenticatedUser) -> dict[str, str | int]:
-    """Run one bounded ingestion batch now, the same batch the weekly cron runs.
+def run_ingestion_now(user: AuthenticatedUser) -> dict:
+    """Run the weekly jobs now: start the Grant Finder agent, collect finished
+    agent runs, and process a bounded Gmail batch, exactly as the Monday cron does.
 
-    Messages are claimed row by row, so a manual run that overlaps the cron
-    cannot process the same email twice.
+    Messages are claimed row by row, and a new Grant Finder session is skipped
+    while one is still running, so overlapping runs do not duplicate work.
     """
     with _worker() as db:
         _require_admin(db, user, "run ingestion")
-    return run_batch()
+    return cron.run_weekly_jobs()
 
 
 @router.post("/{message_id}/retry")

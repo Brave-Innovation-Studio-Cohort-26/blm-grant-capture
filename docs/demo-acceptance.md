@@ -1,6 +1,6 @@
 # Demo acceptance and recovery checklist
 
-> **Document control** — Last verified: 2026-11-18 | Applicable revision: `139853a` (source baseline checked; no product release is declared) | Audience: demo owner, presenter, QA, and service operators | Owner: demo/release owner (named owner and contact to be assigned).
+> **Document control** — Last verified: 2026-12-10 | Applicable revision: `5677272f336437547401b9a40ad292659c432b27` (repository baseline rechecked; no product release is declared) | Audience: demo owner, presenter, QA, and service operators | Owner: demo/release owner (named owner and contact to be assigned).
 
 ## How to use this checklist
 
@@ -18,6 +18,24 @@ For each run, record:
 
 Do not place secrets, session cookies, private email content, or sensitive personal information in evidence.
 
+## Pre-demo evidence record
+
+Complete this short record before the detailed checklist. It makes the demo decision reproducible rather than relying on a verbal “looks good.”
+
+| Field | Record |
+| --- | --- |
+| Demo run ID | |
+| Environment name / URL | |
+| Application commit SHA | |
+| Database project/instance identifier (non-secret) | |
+| Storage bucket identifier (non-secret) | |
+| Presenter account and role | |
+| Rehearsal date/time and timezone | |
+| Evidence folder / access owner | |
+| Decision owner | |
+
+For each failed or unverified check, record the impact, presenter fallback, owner, and due date. Do not place credentials, tokens, private URLs containing secrets, or personal data in this record.
+
 ## P0 — Demo environment and data safety
 
 - [ ] Demo environment is identified and is separate from production data.
@@ -32,6 +50,19 @@ Do not place secrets, session cookies, private email content, or sensitive perso
 - [ ] A safe fallback (approved screenshots or offline walkthrough) is available.
 
 **Evidence:** environment identifier, sanitized account/role confirmation, data review, and approved screenshot set.
+
+## P0 — Rehearsal and presenter readiness
+
+- [ ] Complete one timed rehearsal using the actual demo account and target environment.
+- [ ] Rehearsal uses the same synthetic record set intended for the meeting; record identifiers are captured in the evidence record.
+- [ ] Presenter can complete the core story without administrator privileges or hidden setup steps.
+- [ ] Each page, filter, detail panel, report, and export used in the story has been opened during rehearsal.
+- [ ] The presenter has a concise explanation for each feature that is unavailable, unverified, or intentionally excluded.
+- [ ] A technical operator knows how to stop the demo safely and how to reach the approved fallback material.
+- [ ] Browser zoom, viewport, and screen-sharing layout keep important labels and values readable.
+- [ ] No browser autofill, personal notifications, unrelated tabs, developer secrets, or private inbox content will be exposed during screen sharing.
+
+**Evidence:** timed rehearsal result, sanitized screenshots, issue list, and fallback material location.
 
 ## P0 — Foundation walkthrough
 
@@ -54,6 +85,16 @@ Use [the Foundation demo walkthrough](foundation-demo-guide.md).
 - [ ] Presenter can answer or safely defer questions about limitations and unverified integrations.
 
 **Evidence:** dated screenshots or a rehearsal record, test record identifiers (synthetic only), and issue list.
+
+## Demo run record and exception handling
+
+For every P0 item, record **Pass**, **Fail**, or **Not verified** with a short evidence reference. “Not verified” is not a pass. A P0 failure involving data safety, account access, misleading workflow claims, or an unavailable core walkthrough blocks the live demo unless the decision owner approves a safe offline fallback and records the exception.
+
+| Check / issue | Result | Evidence reference | Impact | Fallback | Owner / due date |
+| --- | --- | --- | --- | --- | --- |
+| | | | | | |
+
+Do not use a live meeting to discover whether an integration, account, migration, or restore works. Move unverified technical demonstrations to a separately scheduled acceptance exercise.
 
 ## P1 — Application and workflow smoke checks
 
@@ -143,4 +184,4 @@ See [Grant lifecycle requirements review](grant-lifecycle-requirements-review.md
 **Evidence location:**  
 **Follow-up owner and due date:**
 
-A successful presentation is not proof of production readiness. Record staging, ingestion, security, backup/restore, and policy acceptance separately.
+A successful presentation is not proof of production readiness. Record staging, ingestion, security, backup/restore, and policy acceptance separately. A demo “Ready” decision applies only to the recorded environment, account, dataset, and commit; any change to those inputs requires the affected checks to be repeated.

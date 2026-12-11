@@ -32,6 +32,7 @@ test("application content workspace loads and saves a versioned narrative", asyn
   await page.route("**/api/applications/42/review", route =>
     route.fulfill({ json: { items: [] } })
   );
+  await page.route("**/api/applications/42/readiness", route => route.fulfill({json:{application_id:42,ready:false,checks:[],blockers:[]}}));
 
   await page.goto("/");
   await page.evaluate(() => window.openApplicationWorkspace(42));

@@ -121,7 +121,7 @@ def application_readiness(application_id:int,user:AuthenticatedUser,db:Session=D
  application=get_app(db,application_id)
  profile=db.get(OrganizationProfile,1)
  narrative=db.scalar(select(ApplicationNarrative).where(ApplicationNarrative.application_id==application_id).order_by(ApplicationNarrative.version.desc()))
- budget=db.scalar(select(__import__("app.db.models",fromlist=["ApplicationBudget"]).ApplicationBudget).where(__import__("app.db.models",fromlist=["ApplicationBudget"]).ApplicationBudget.application_id==application_id).order_by(__import__("app.db.models",fromlist=["ApplicationBudget"]).ApplicationBudget.version.desc()))
+ budget=db.scalar(select(ApplicationBudget).where(ApplicationBudget.application_id==application_id).order_by(ApplicationBudget.version.desc()))
  documents=db.scalars(select(ApplicationDocument).where(ApplicationDocument.application_id==application_id)).all()
  review=db.scalar(select(ApplicationReview).where(ApplicationReview.application_id==application_id).order_by(ApplicationReview.created_at.desc()))
  return evaluate_application_readiness(application,profile,narrative,budget,documents,review)

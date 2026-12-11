@@ -60,3 +60,35 @@ class GrantObligation(Base):
  completed_at: Mapped[datetime|None]=mapped_column(DateTime(timezone=True)); created_by: Mapped[uuid.UUID|None]=mapped_column(Uuid)
  created_at: Mapped[datetime]=mapped_column(DateTime(timezone=True),nullable=False,server_default=text("now()"))
  updated_at: Mapped[datetime]=mapped_column(DateTime(timezone=True),nullable=False,server_default=text("now()"))
+
+
+class OrganizationProfile(Base):
+ __tablename__="organization_profiles"; __table_args__={"schema":"grants"}
+ id: Mapped[int]=mapped_column(Integer,primary_key=True,server_default=text("1"))
+ legal_name: Mapped[str]=mapped_column(Text,nullable=False,default="")
+ mission: Mapped[str]=mapped_column(Text,nullable=False,default="")
+ ein: Mapped[str]=mapped_column(Text,nullable=False,default="")
+ address: Mapped[dict]=mapped_column(JSON,nullable=False,default=dict)
+ contact: Mapped[dict]=mapped_column(JSON,nullable=False,default=dict)
+ programs: Mapped[list]=mapped_column(JSON,nullable=False,default=list)
+ standard_answers: Mapped[dict]=mapped_column(JSON,nullable=False,default=dict)
+ updated_by: Mapped[uuid.UUID|None]=mapped_column(Uuid)
+ updated_at: Mapped[datetime]=mapped_column(DateTime(timezone=True),nullable=False,server_default=text("now()"))
+
+class ApplicationNarrative(Base):
+ __tablename__="application_narratives"; __table_args__={"schema":"grants"}
+ id: Mapped[int]=mapped_column(BigInteger,primary_key=True,autoincrement=True)
+ application_id: Mapped[int]=mapped_column(BigInteger,ForeignKey("grants.grant_applications.id",ondelete="CASCADE"),nullable=False)
+ sections: Mapped[dict]=mapped_column(JSON,nullable=False,default=dict)
+ version: Mapped[int]=mapped_column(Integer,nullable=False)
+ created_by: Mapped[uuid.UUID|None]=mapped_column(Uuid)
+ created_at: Mapped[datetime]=mapped_column(DateTime(timezone=True),nullable=False,server_default=text("now()"))
+
+class ApplicationReview(Base):
+ __tablename__="application_reviews"; __table_args__={"schema":"grants"}
+ id: Mapped[int]=mapped_column(BigInteger,primary_key=True,autoincrement=True)
+ application_id: Mapped[int]=mapped_column(BigInteger,ForeignKey("grants.grant_applications.id",ondelete="CASCADE"),nullable=False)
+ reviewer_id: Mapped[uuid.UUID]=mapped_column(Uuid,nullable=False)
+ decision: Mapped[str]=mapped_column(Text,nullable=False)
+ comments: Mapped[str|None]=mapped_column(Text)
+ created_at: Mapped[datetime]=mapped_column(DateTime(timezone=True),nullable=False,server_default=text("now()"))

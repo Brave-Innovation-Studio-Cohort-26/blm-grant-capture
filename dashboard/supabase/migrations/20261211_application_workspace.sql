@@ -1,4 +1,5 @@
 -- Application workspace, submission evidence, correspondence and post-award obligations.
+ALTER TABLE grants.grant_applications ADD COLUMN IF NOT EXISTS portal_url text;
 -- Apply after the existing numbered migrations. Private object storage remains in Supabase Storage.
 CREATE TABLE IF NOT EXISTS grants.application_documents (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

@@ -277,11 +277,14 @@ def update_application(
         if body.draft_status is not None:
             if application.outcome in {"approved", "denied"} and body.draft_status != application.draft_status:
                 raise HTTPException(409, "A decided application cannot change draft status.")
+            if body.draft_status == "submitted":
+                raise HTTPException(
+                    409,
+                    "Use the submission workflow to record a real submission with confirmation evidence.",
+                )
             if application.draft_status != body.draft_status:
                 previous = application.draft_status
                 application.draft_status = body.draft_status
-                if body.draft_status == "submitted":
-                    application.submitted_at = application.submitted_at or date.today()
                 _event(db, application, user, "draft_status", previous, body.draft_status)
         if "requested_amount" in body.model_fields_set:
             application.requested_amount = body.requested_amount

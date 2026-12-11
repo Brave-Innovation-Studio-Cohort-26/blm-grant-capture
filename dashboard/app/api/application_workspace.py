@@ -175,3 +175,16 @@ def update_obligation(application_id:int,obligation_id:int,body:ObligationBody,u
   o.completed_at=datetime.now(timezone.utc) if o.status in ("submitted","accepted","waived") else None;o.updated_at=datetime.now(timezone.utc)
   audit(db,"grant_obligation",o.id,"updated",user,before,{"title":o.title,"status":o.status,"due_date":o.due_date});db.commit()
   return {"id":o.id,"status":o.status,"completed_at":o.completed_at}
+
+@router.delete("/{application_id}/documents/{document_id}",status_code=204)
+def delete_document(application_id:int,document_id:int,user:AuthenticatedUser):
+ with worker() as db:
+  need(db,user,"grant_writer");d=docget(db,application_id,document_id)
+  referenced=db.scalar(select(func.count()).select_from(ApplicationSubmission).where((ApplicationSubmission.evidence_document_id==d.id)|(ApplicationSubmission.package_document_id==d.id))) or 0
+  referenced+=db.scalar(select(func.count()).select_from(GrantObligation).where(GrantObligation.evidence_document_id==d.id)) or 0
+  if referenced:raise HTTPException(409,"This document is retained as submission or award evidence and cannot be deleted.")
+  try:
+   storage=get_storage();storage.client.delete_object(Bucket=storage.bucket,Key=d.object_key)
+  except Exception as e:raise HTTPException(502,"Document storage deletion failed.") from e
+  audit(db,"application_document",d.id,"delete",user,{"filename":d.filename},None)
+  db.delete(d);db.commit()

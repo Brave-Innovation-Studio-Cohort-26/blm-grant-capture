@@ -5,7 +5,7 @@
   var base = window.GRANT_API_BASE || "/api";
   var DRAFTS = [
     ["not_started", "Not started"], ["drafting", "Drafting"], ["internal_review", "Internal review"],
-    ["ready_to_submit", "Ready to submit"], ["submitted", "Submitted"], ["blocked", "Blocked"],
+    ["ready_to_submit", "Ready to submit"], ["blocked", "Blocked"],
     ["withdrawn", "Withdrawn"]
   ];
   var state = { profileId: null, profile: null, role: "viewer", cycle: null, start: null, end: null };
@@ -171,6 +171,7 @@
       + '<div class="table-scroll"><table class="lifecycle-table"><thead><tr><th>Received on</th><th>Installment</th><th>Note</th></tr></thead><tbody>' + receipts + "</tbody></table></div>"
       + (decisions && application.outcome === "approved" && Number(application.outstanding_amount) > 0
         ? '<form class="lifecycle-form" data-action="receipt" data-id="' + application.id + '"><label>Payment amount<input name="amount" type="number" min="0.01" step="0.01" max="' + esc(application.outstanding_amount) + '" required></label><label>Received on<input name="received_on" type="date" required></label><label>Note<input name="note" maxlength="1000"></label><button class="btn btn-primary" type="submit">Record payment</button></form>' : "")
+      + '<button class="btn btn-primary" type="button" data-workspace="' + application.id + '">Open application workspace</button>'
       + '<details><summary>Status history</summary><ul class="lifecycle-history">' + history + "</ul></details></article>";
   }
 
@@ -287,6 +288,7 @@
       $("#report-state").textContent = "Sign in to view portfolio reports.";
     });
     $("#opportunity-detail-dialog").addEventListener("click", function (event) {
+      var workspaceButton=event.target.closest("[data-workspace]"); if(workspaceButton){void openWorkspace(workspaceButton.dataset.workspace).catch(function(err){var out=$("#lifecycle-profile-error");if(out){out.textContent=err.message;out.hidden=false;}});return;}
       var actions = event.target.closest("[data-pipeline-actions]");
       if (actions) {
         var id = Number(actions.dataset.pipelineActions);
@@ -308,6 +310,41 @@
     window.openGrantProfile = openProfile;
     void loadApplications();
     void loadReport();
+  }
+
+
+  var workspaceId = null;
+  function workspaceDialog() {
+    var dialog = document.getElementById("application-workspace-dialog");
+    if (!dialog) {
+      dialog = document.createElement("dialog"); dialog.id = "application-workspace-dialog"; dialog.className = "form-dialog detail-dialog"; document.body.appendChild(dialog);
+      dialog.addEventListener("click", function (e) { if (e.target.closest("[data-workspace-close]")) dialog.close(); });
+      dialog.addEventListener("submit", function (e) { var form=e.target.closest("[data-ws-action]"); if(!form)return; e.preventDefault(); void submitWorkspaceForm(form).catch(function(err){var out=dialog.querySelector("[data-ws-error]");if(out)out.textContent=err.message;}); });
+      dialog.addEventListener("change", function(e){if(e.target.matches("[data-ws-file]"))void uploadWorkspaceFile(e.target).catch(function(err){var out=dialog.querySelector("[data-ws-error]");if(out)out.textContent=err.message;});});
+    } return dialog;
+  }
+  async function openWorkspace(id) {
+    workspaceId=Number(id); var d=workspaceDialog(); d.innerHTML='<div class="dialog-head"><h2 class="ts-title-lg">Loading application workspace…</h2><button class="icon-btn" type="button" data-workspace-close aria-label="Close">×</button></div>'; if(!d.open)d.showModal();
+    var data=await request("/applications/"+workspaceId+"/workspace");
+    function rows(items,fn){return (items||[]).map(fn).join("")||'<li class="ts-small">Nothing recorded yet.</li>';}
+    d.innerHTML='<div class="dialog-head"><div><p class="ts-overline">APPLICATION #'+workspaceId+'</p><h2 class="ts-title-lg">Prepare, submit and manage</h2><p class="ts-small">Manage evidence, budget, submission proof, funder contact and award obligations.</p></div><button class="icon-btn" type="button" data-workspace-close aria-label="Close">×</button></div>'
+    +'<p class="lifecycle-alert" role="alert" data-ws-error></p>'
+    +'<section><h3 class="ts-title">Supporting documents</h3><form><label>Choose file<input type="file" name="file" data-ws-file required accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt,.png,.jpg,.jpeg"></label><label>Category<select name="category"><option>supporting</option><option>budget</option><option>letter</option><option>evidence</option><option>submission_receipt</option></select></label></form><ul class="detail-list">'+rows(data.documents,function(x){return '<li>'+esc(x.filename)+' · '+esc(x.category)+' · '+Math.ceil(x.size_bytes/1024)+' KB <a href="'+base+'/applications/'+workspaceId+'/documents/'+x.id+'/download" target="_blank" rel="noopener">Download</a></li>';})+'</ul></section>'
+    +'<section><h3 class="ts-title">Budget builder</h3><form data-ws-action="budget"><label>Line items (JSON array: category, description, amount)<textarea name="line_items" rows="5" required>[{"category":"Personnel","description":"Program staff","amount":0}]</textarea></label><label>Budget justification<textarea name="narrative" rows="3"></textarea></label><button class="btn btn-primary" type="submit">Save budget version</button></form><ul class="detail-list">'+rows(data.budgets,function(x){return '<li>Version '+x.version+' · '+money(x.requested_total)+'</li>';})+'</ul></section>'
+    +'<section><h3 class="ts-title">Final package</h3><p class="ts-small">Create a ZIP containing the current budget and selected application documents.</p><button class="btn btn-outline" type="button" data-ws-package>Generate package</button></section>'
+    +'<section><h3 class="ts-title">Submission confirmation</h3><form data-ws-action="submission"><label>Channel<select name="channel"><option value="portal">Funder portal</option><option value="email">Email</option><option value="other">Other</option></select></label><label>Portal URL or email destination<input name="destination" required maxlength="1000"></label><label>Actual submission date/time<input name="submitted_at" type="datetime-local" required></label><label>Confirmation reference<input name="confirmation_reference" maxlength="500"></label><label>Receipt/evidence document ID<input name="evidence_document_id" type="number" min="1"></label><label>Submitted package document ID<input name="package_document_id" type="number" min="1"></label><label>Notes<textarea name="notes" rows="2"></textarea></label><button class="btn btn-primary" type="submit">Record actual submission</button></form><ul class="detail-list">'+rows(data.submissions,function(x){return '<li>'+esc(x.channel)+' · '+esc(x.submitted_at)+' · '+esc(x.confirmation_reference||x.destination)+'</li>';})+'</ul></section>'
+    +'<section><h3 class="ts-title">Funder correspondence</h3><form data-ws-action="correspondence"><label>Direction<select name="direction"><option value="incoming">Incoming</option><option value="outgoing">Outgoing</option></select></label><label>Channel<input name="channel" value="email" required></label><label>Contact<input name="contact"></label><label>Subject<input name="subject"></label><label>Summary<textarea name="summary" required rows="3"></textarea></label><label>Follow-up due<input name="follow_up_due" type="date"></label><button class="btn btn-outline" type="submit">Log correspondence</button></form><ul class="detail-list">'+rows(data.correspondence,function(x){return '<li>'+esc(x.direction)+' · '+esc(x.subject||x.summary)+' · follow-up '+esc(x.follow_up_due||"not set")+'</li>';})+'</ul></section>'
+    +'<section><h3 class="ts-title">Award obligations and reporting</h3><form data-ws-action="obligation"><label>Obligation/report title<input name="title" required maxlength="300"></label><label>Type<input name="obligation_type" value="report"></label><label>Due date<input name="due_date" type="date"></label><label>Description<textarea name="description" rows="2"></textarea></label><button class="btn btn-outline" type="submit">Add obligation</button></form><ul class="detail-list">'+rows(data.obligations,function(x){return '<li>'+esc(x.title)+' · '+esc(x.status)+' · due '+esc(x.due_date||"not set")+'</li>';})+'</ul></section>'
+    +'<div class="dialog-actions"><button class="btn btn-outline" type="button" data-workspace-close>Close workspace</button></div>';
+    d.querySelector("[data-ws-package]").addEventListener("click",async function(){try{var result=await request("/applications/"+workspaceId+"/package",{method:"POST"});d.querySelector("[data-ws-error]").textContent="Package created. Document ID: "+result.document_id+"; use this ID in the submission form.";}catch(err){d.querySelector("[data-ws-error]").textContent=err.message;}});
+  }
+  async function uploadWorkspaceFile(input){if(!input.files||!input.files[0])return;var data=new FormData();data.append("file",input.files[0]);data.append("category",input.closest("section").querySelector('[name="category"]').value);var response=await fetch(base+"/applications/"+workspaceId+"/documents",{method:"POST",credentials:"include",body:data});var payload=await response.json().catch(function(){return {};});if(!response.ok)throw new Error(payload.detail||"Upload failed.");await openWorkspace(workspaceId);}
+  async function submitWorkspaceForm(form){var action=form.dataset.wsAction;var values={};new FormData(form).forEach(function(v,k){if(v!=="")values[k]=v;});
+    if(action==="budget"){values.line_items=JSON.parse(values.line_items);await request("/applications/"+workspaceId+"/budget",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});}
+    if(action==="submission"){values.submitted_at=new Date(values.submitted_at).toISOString();if(values.evidence_document_id)values.evidence_document_id=Number(values.evidence_document_id);if(values.package_document_id)values.package_document_id=Number(values.package_document_id);await request("/applications/"+workspaceId+"/submissions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});}
+    if(action==="correspondence")await request("/applications/"+workspaceId+"/correspondence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
+    if(action==="obligation")await request("/applications/"+workspaceId+"/obligations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
+    await openWorkspace(workspaceId);await loadApplications();
   }
 
   init();

@@ -91,15 +91,18 @@ def workspace(application_id:int,user:AuthenticatedUser,db:Session=Depends(get_d
 @router.post("/{application_id}/documents",status_code=201)
 async def upload_document(application_id:int,user:AuthenticatedUser,file:UploadFile=File(...),category:str=Form("supporting")):
  with worker() as db:
-  need(db,user);appget(db,application_id)
+  need(db,user,"grant_writer");appget(db,application_id)
   name=PurePosixPath((file.filename or "upload").replace("\\","/")).name
   if PurePosixPath(name).suffix.lower() not in ALLOWED:raise HTTPException(415,"Unsupported document type.")
   data=await file.read(MAX_FILE+1)
   if not data or len(data)>MAX_FILE:raise HTTPException(413,"File must be between 1 byte and 15 MiB.")
+  if category not in {"supporting","budget","letter","evidence","submission_receipt"}:raise HTTPException(422,"Unsupported document category.")
   key=f"applications/{application_id}/{uuid.uuid4().hex}/{name}"
-  try:get_storage().put(key,data,file.content_type or "application/octet-stream")
+  detected_type=file.content_type or "application/octet-stream"
+  if detected_type not in {"application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/msword","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-excel","text/csv","text/plain","image/png","image/jpeg","application/octet-stream"}:raise HTTPException(415,"Unsupported document content type.")
+  try:get_storage().put(key,data,detected_type)
   except Exception as e:raise HTTPException(502,"Document storage upload failed.") from e
-  d=ApplicationDocument(application_id=application_id,filename=name,object_key=key,content_type=file.content_type or "application/octet-stream",size_bytes=len(data),category=category[:80],uploaded_by=uuid.UUID(user["id"]))
+  d=ApplicationDocument(application_id=application_id,filename=name,object_key=key,content_type=detected_type,size_bytes=len(data),category=category[:80],uploaded_by=uuid.UUID(user["id"]))
   db.add(d);db.flush();audit(db,"application_document",d.id,"upload",user,None,{"filename":name,"size_bytes":len(data)});db.commit()
   return {"id":d.id,"filename":name,"size_bytes":len(data),"category":d.category}
 @router.get("/{application_id}/documents/{document_id}/download")

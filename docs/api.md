@@ -295,7 +295,8 @@ Use the running service's OpenAPI document as the definitive schema reference; e
 
 All routes below require an authenticated session. Mutations enforce Grant Writer/Admin where noted. Apply `dashboard/supabase/migrations/20261211_application_workspace.sql` after existing migrations before enabling these endpoints.
 
-- `GET /api/applications/{id}/workspace` — list documents, budget versions, submission records, correspondence and obligations.
+- `GET /api/applications/{id}/workspace` — list documents, budget versions, submission records, correspondence, obligations and saved portal URL.
+- `PATCH /api/applications/{id}/portal` — save an HTTPS funder portal URL for the application.
 - `POST /api/applications/{id}/documents` — multipart upload fields `file` and optional `category`; allowed PDF, Office, CSV, TXT and image extensions, 15 MiB maximum.
 - `GET /api/applications/{id}/documents/{document_id}/download` — download a document belonging to that application.
 - `PUT /api/applications/{id}/budget` — save a new budget version with `line_items` (array of category/description/amount) and optional `narrative`. The budget total becomes the requested amount.

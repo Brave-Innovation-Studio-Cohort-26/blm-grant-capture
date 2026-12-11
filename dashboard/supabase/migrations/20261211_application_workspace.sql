@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS grants.grant_obligations (
 CREATE INDEX IF NOT EXISTS grant_obligations_due_idx ON grants.grant_obligations(status,due_date);
 GRANT SELECT, INSERT, UPDATE, DELETE ON grants.application_documents, grants.application_budgets,
  grants.application_submissions, grants.application_correspondence, grants.grant_obligations TO grants_app;
+GRANT SELECT ON grants.application_documents, grants.application_budgets,
+ grants.application_submissions, grants.application_correspondence, grants.grant_obligations TO grants_api;
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA grants TO grants_app;
 ALTER TABLE grants.application_documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE grants.application_budgets ENABLE ROW LEVEL SECURITY;
@@ -62,5 +64,7 @@ BEGIN
  FOREACH t IN ARRAY ARRAY['application_documents','application_budgets','application_submissions','application_correspondence','grant_obligations'] LOOP
   EXECUTE format('DROP POLICY IF EXISTS grants_app_backend_access ON grants.%I',t);
   EXECUTE format('CREATE POLICY grants_app_backend_access ON grants.%I FOR ALL TO grants_app USING (true) WITH CHECK (true)',t);
+  EXECUTE format('DROP POLICY IF EXISTS grants_api_read_access ON grants.%I',t);
+  EXECUTE format('CREATE POLICY grants_api_read_access ON grants.%I FOR SELECT TO grants_api USING (true)',t);
  END LOOP;
 END $$;

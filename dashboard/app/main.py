@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api import applications, auth, cron, grant_imports, health, ingestion, opportunities, pipeline, reports
+from app.api import application_workspace, applications, auth, cron, grant_imports, health, ingestion, opportunities, pipeline, reports
 from app.core.config import Settings, get_settings
 from app.core.security import SecurityHeadersMiddleware
 
@@ -41,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ingestion.router, prefix="/api")
     app.include_router(grant_imports.router, prefix="/api")
     app.include_router(applications.router, prefix="/api")
+    app.include_router(application_workspace.router, prefix="/api")
     app.include_router(reports.router, prefix="/api")
     # Locally and in Docker the API serves the dashboard's static files itself.
     # On Vercel, public/ is served by the CDN and is not bundled into the

@@ -30,7 +30,7 @@ class WorkspaceContractTests(unittest.TestCase):
   db.commit.assert_not_called()
  def test_budget_body_rejects_extra_fields(self):
   with self.assertRaises(ValidationError):
-   application_workspace.BudgetBody(line_items=[{"amount":100,"currency":"USD"}])
+   application_workspace.BudgetBody(line_items=[], currency="USD")
  def test_workspace_document_type_allowlist_is_bounded(self):
   self.assertIn(".pdf",application_workspace.ALLOWED)
   self.assertNotIn(".exe",application_workspace.ALLOWED)

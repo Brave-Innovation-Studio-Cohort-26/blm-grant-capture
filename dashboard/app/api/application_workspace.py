@@ -4,6 +4,7 @@ import io,json,uuid,zipfile
 from datetime import date,datetime,timezone
 from decimal import Decimal,InvalidOperation
 from pathlib import PurePosixPath
+from urllib.parse import urlsplit
 from fastapi import APIRouter,Depends,File,Form,HTTPException,UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel,ConfigDict,Field
@@ -20,6 +21,8 @@ MAX_FILE=15*1024*1024
 ALLOWED={".pdf",".docx",".doc",".xlsx",".xls",".csv",".txt",".png",".jpg",".jpeg"}
 class Body(BaseModel):
  model_config=ConfigDict(extra="forbid")
+class PortalBody(Body):
+ portal_url:str=Field(min_length=8,max_length=2048)
 class BudgetBody(Body):
  line_items:list[dict]=Field(max_length=100)
  narrative:str|None=Field(default=None,max_length=20000)
@@ -76,6 +79,7 @@ def workspace(application_id:int,user:AuthenticatedUser,db:Session=Depends(get_d
  "budgets":[{"id":b.id,"version":b.version,"line_items":b.line_items,"narrative":b.narrative,"requested_total":b.requested_total} for b in budgets],
  "submissions":[{"id":s.id,"channel":s.channel,"destination":s.destination,"submitted_at":s.submitted_at,"confirmation_reference":s.confirmation_reference,"evidence_document_id":s.evidence_document_id,"package_document_id":s.package_document_id} for s in subs],
  "correspondence":[{"id":c.id,"direction":c.direction,"channel":c.channel,"contact":c.contact,"subject":c.subject,"summary":c.summary,"occurred_at":c.occurred_at,"follow_up_due":c.follow_up_due,"follow_up_owner":c.follow_up_owner} for c in corr],
+ "portal_url":appget(db,application_id).portal_url,
  "obligations":[{"id":o.id,"title":o.title,"description":o.description,"due_date":o.due_date,"owner_id":o.owner_id,"status":o.status,"evidence_document_id":o.evidence_document_id} for o in obs]}
 @router.post("/{application_id}/documents",status_code=201)
 async def upload_document(application_id:int,user:AuthenticatedUser,file:UploadFile=File(...),category:str=Form("supporting")):
@@ -188,3 +192,14 @@ def delete_document(application_id:int,document_id:int,user:AuthenticatedUser):
   except Exception as e:raise HTTPException(502,"Document storage deletion failed.") from e
   audit(db,"application_document",d.id,"delete",user,{"filename":d.filename},None)
   db.delete(d);db.commit()
+
+@router.patch("/{application_id}/portal")
+def save_portal(application_id:int,body:PortalBody,user:AuthenticatedUser):
+ with worker() as db:
+  need(db,user,"grant_writer");a=appget(db,application_id)
+  parsed=urlsplit(body.portal_url.strip())
+  if parsed.scheme!="https" or not parsed.hostname or parsed.username or parsed.password:
+   raise HTTPException(422,"Funder portal must be a valid HTTPS URL without embedded credentials.")
+  previous=a.portal_url;a.portal_url=body.portal_url.strip();a.updated_at=datetime.now(timezone.utc)
+  audit(db,"application",a.id,"portal_url_updated",user,{"portal_url":previous},{"portal_url":a.portal_url});db.commit()
+  return {"portal_url":a.portal_url}

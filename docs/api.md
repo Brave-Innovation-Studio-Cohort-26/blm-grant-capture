@@ -306,3 +306,18 @@ All routes below require an authenticated session. Mutations enforce Grant Write
 - `POST /api/applications/{id}/obligations` and `PATCH /api/applications/{id}/obligations/{obligation_id}` — create/update award obligations; creation requires an approved application.
 
 The legacy `PATCH /api/applications/{id}` route no longer accepts `draft_status: submitted`; it returns HTTP 409 and directs clients to the submission-evidence workflow. CORS permits the workspace's PUT and DELETE methods in addition to existing methods.
+
+
+## Organization profile, narrative drafts, and internal review
+
+These routes require the application-content migration in `20261211_application_workspace.sql`.
+
+- `GET /api/applications/organization-profile` — read reusable organization details and standard answers.
+- `PUT /api/applications/organization-profile` — update the shared profile; Admin only.
+- `GET /api/applications/{id}/narratives` — list immutable narrative versions.
+- `PUT /api/applications/{id}/narratives` — create a new narrative version; Grant Writer/Admin.
+- `GET /api/applications/{id}/review` — read review history.
+- `POST /api/applications/{id}/review` — record `changes_requested` or `approved`; Admin only, and only while the application is in `internal_review`. The application creator cannot approve their own application.
+- Moving an application to `ready_to_submit` now requires the latest review record to be approved. A new changes-requested review therefore blocks readiness until a subsequent approval is recorded.
+
+Narrative data is stored as named JSON sections so funder-specific prompts can be assembled without overwriting previous versions. The browser print action can be used to create a PDF copy; it is not a completed funder-specific form.

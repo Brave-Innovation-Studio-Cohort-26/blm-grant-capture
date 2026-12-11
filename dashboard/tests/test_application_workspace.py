@@ -28,6 +28,9 @@ class WorkspaceContractTests(unittest.TestCase):
   self.assertEqual(raised.exception.status_code,409)
   self.assertIsNone(app.submitted_at)
   db.commit.assert_not_called()
+ def test_portal_url_rejects_non_https(self):
+  with self.assertRaises(ValidationError):
+   application_workspace.PortalBody(portal_url="javascript:alert(1)")
  def test_budget_body_rejects_extra_fields(self):
   with self.assertRaises(ValidationError):
    application_workspace.BudgetBody(line_items=[], currency="USD")

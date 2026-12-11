@@ -28,6 +28,7 @@ class SubmissionBody(Body):
  destination:str=Field(min_length=1,max_length=1000)
  submitted_at:datetime
  confirmation_reference:str|None=Field(default=None,max_length=500)
+ attests_submitted:bool
  evidence_document_id:int|None=None
  package_document_id:int|None=None
  notes:str|None=Field(default=None,max_length=4000)
@@ -138,6 +139,7 @@ def record_submission(application_id:int,body:SubmissionBody,user:AuthenticatedU
   need(db,user,"grant_writer");a=appget(db,application_id)
   if body.submitted_at.tzinfo is None or body.submitted_at>datetime.now(timezone.utc):raise HTTPException(422,"Submission timestamp must be timezone-aware and not in the future.")
   if a.draft_status!="ready_to_submit":raise HTTPException(409,"Application must be ready to submit.")
+  if not body.attests_submitted:raise HTTPException(422,"Confirm that the application was actually sent to the funder.")
   if not body.evidence_document_id and not body.confirmation_reference:raise HTTPException(422,"Provide a confirmation reference or upload submission evidence.")
   for did in (body.evidence_document_id,body.package_document_id):
    if did:docget(db,a.id,did)

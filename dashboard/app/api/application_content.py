@@ -42,6 +42,7 @@ def get_app(db,aid):
  return a
 @router.get("/organization-profile")
 def read_profile(user:AuthenticatedUser,db:Session=Depends(get_db)):
+ need(db,user,"grant_writer","read the organization profile")
  p=db.get(OrganizationProfile,1)
  if p is None:return {"legal_name":"","mission":"","ein":"","address":{},"contact":{},"programs":[],"standard_answers":{}}
  return {k:getattr(p,k) for k in ("legal_name","mission","ein","address","contact","programs","standard_answers")}
@@ -59,6 +60,7 @@ def save_profile(body:ProfileBody,user:AuthenticatedUser):
   return {"saved":True}
 @router.get("/{application_id}/narratives")
 def list_narratives(application_id:int,user:AuthenticatedUser,db:Session=Depends(get_db)):
+ need(db,user,"grant_writer","read application narratives")
  get_app(db,application_id)
  rows=db.scalars(select(ApplicationNarrative).where(ApplicationNarrative.application_id==application_id).order_by(ApplicationNarrative.version.desc())).all()
  return {"items":[{"id":x.id,"version":x.version,"sections":x.sections,"created_at":x.created_at} for x in rows]}
@@ -75,6 +77,7 @@ def save_narrative(application_id:int,body:NarrativeBody,user:AuthenticatedUser)
   return {"id":n.id,"version":version}
 @router.get("/{application_id}/review")
 def review_history(application_id:int,user:AuthenticatedUser,db:Session=Depends(get_db)):
+ need(db,user,"grant_writer","read application review history")
  get_app(db,application_id)
  rows=db.scalars(select(ApplicationReview).where(ApplicationReview.application_id==application_id).order_by(ApplicationReview.created_at.desc())).all()
  return {"items":[{"id":x.id,"decision":x.decision,"comments":x.comments,"reviewer_id":str(x.reviewer_id),"created_at":x.created_at} for x in rows]}
@@ -118,6 +121,7 @@ def evaluate_application_readiness(application, profile, narrative, budget, docu
 
 @router.get("/{application_id}/readiness")
 def application_readiness(application_id:int,user:AuthenticatedUser,db:Session=Depends(get_db)):
+ need(db,user,"grant_writer","read application readiness details")
  application=get_app(db,application_id)
  profile=db.get(OrganizationProfile,1)
  narrative=db.scalar(select(ApplicationNarrative).where(ApplicationNarrative.application_id==application_id).order_by(ApplicationNarrative.version.desc()))

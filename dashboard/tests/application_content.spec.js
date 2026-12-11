@@ -15,6 +15,9 @@ test("application content workspace loads and saves a versioned narrative", asyn
   page.on("pageerror", error => errors.push(error.message));
   let savedNarrative = null;
 
+  await page.route("**/api/applications/42/workspace", route =>
+    route.fulfill({ json: { documents: [], budgets: [], submissions: [], correspondence: [], portal_url: null, obligations: [] } })
+  );
   await page.route("**/api/applications/organization-profile", route =>
     route.fulfill({ json: profile })
   );
@@ -30,13 +33,7 @@ test("application content workspace loads and saves a versioned narrative", asyn
   );
 
   await page.goto("/");
-  await page.evaluate(() => {
-    const dialog = document.createElement("dialog");
-    dialog.id = "application-workspace-dialog";
-    dialog.innerHTML = '<p class="ts-overline">APPLICATION #42</p>';
-    document.body.appendChild(dialog);
-    dialog.showModal();
-  });
+  await page.evaluate(() => window.openApplicationWorkspace(42));
 
   await expect(page.getByRole("heading", { name: "Reusable organization profile" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Application narrative" })).toBeVisible();
@@ -51,6 +48,9 @@ test("application content workspace loads and saves a versioned narrative", asyn
 
 test("review UI sends an explicit review decision and comments", async ({ page }) => {
   let submittedReview = null;
+  await page.route("**/api/applications/42/workspace", route =>
+    route.fulfill({ json: { documents: [], budgets: [], submissions: [], correspondence: [], portal_url: null, obligations: [] } })
+  );
   await page.route("**/api/applications/organization-profile", route =>
     route.fulfill({ json: profile })
   );
@@ -66,13 +66,7 @@ test("review UI sends an explicit review decision and comments", async ({ page }
   });
 
   await page.goto("/");
-  await page.evaluate(() => {
-    const dialog = document.createElement("dialog");
-    dialog.id = "application-workspace-dialog";
-    dialog.innerHTML = '<p class="ts-overline">APPLICATION #42</p>';
-    document.body.appendChild(dialog);
-    dialog.showModal();
-  });
+  await page.evaluate(() => window.openApplicationWorkspace(42));
 
   await expect(page.getByRole("heading", { name: "Internal review and approval" })).toBeVisible();
   await page.getByLabel("Decision").selectOption("changes_requested");

@@ -4,7 +4,7 @@ import io,json,uuid,zipfile
 from datetime import date,datetime,timezone
 from decimal import Decimal,InvalidOperation
 from pathlib import PurePosixPath
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, quote
 from fastapi import APIRouter,Depends,File,Form,HTTPException,UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel,ConfigDict,Field,field_validator
@@ -79,7 +79,7 @@ def audit(db,entity,eid,action,user,before,after):
  record_audit(db,entity_type=entity,entity_id=eid,action=action,actor=user,before=before,after=after)
 @router.get("/{application_id}/workspace")
 def workspace(application_id:int,user:AuthenticatedUser,db:Session=Depends(get_db)):
- appget(db,application_id)
+ need(db,user,"grant_writer");appget(db,application_id)
  def rows(model):return db.scalars(select(model).where(model.application_id==application_id)).all()
  docs=rows(ApplicationDocument);budgets=rows(ApplicationBudget);subs=rows(ApplicationSubmission);corr=rows(ApplicationCorrespondence);obs=rows(GrantObligation)
  return {"documents":[{"id":d.id,"filename":d.filename,"content_type":d.content_type,"size_bytes":d.size_bytes,"category":d.category,"version":d.version,"created_at":d.created_at} for d in docs],
@@ -104,10 +104,11 @@ async def upload_document(application_id:int,user:AuthenticatedUser,file:UploadF
   return {"id":d.id,"filename":name,"size_bytes":len(data),"category":d.category}
 @router.get("/{application_id}/documents/{document_id}/download")
 def download_document(application_id:int,document_id:int,user:AuthenticatedUser,db:Session=Depends(get_db)):
- d=docget(db,application_id,document_id)
+ need(db,user,"grant_writer");d=docget(db,application_id,document_id)
  try:data=get_storage().get(d.object_key)
  except Exception as e:raise HTTPException(502,"Document download failed.") from e
- return StreamingResponse(io.BytesIO(data),media_type=d.content_type,headers={"Content-Disposition":f'attachment; filename="{d.filename.replace(chr(34),"")}"'})
+ safe_name=PurePosixPath(d.filename.replace("\r","").replace("\n","")).name.replace("\r","").replace("\n","") or "download"
+ return StreamingResponse(io.BytesIO(data),media_type=d.content_type,headers={"Content-Disposition":"attachment; filename*=UTF-8''"+quote(safe_name),"X-Content-Type-Options":"nosniff","Cache-Control":"private, no-store"})
 @router.put("/{application_id}/budget")
 def save_budget(application_id:int,body:BudgetBody,user:AuthenticatedUser):
  with worker() as db:

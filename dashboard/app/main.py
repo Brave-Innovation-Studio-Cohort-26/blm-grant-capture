@@ -28,7 +28,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             for origin in settings.cors_origins.split(",")
             if origin.strip()
         ],
-        allow_methods=["GET", "POST", "PATCH"],
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
         allow_headers=["Accept", "Content-Type"],
         allow_credentials=True,
     )

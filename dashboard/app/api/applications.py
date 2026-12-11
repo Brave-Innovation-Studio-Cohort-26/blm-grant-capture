@@ -282,6 +282,15 @@ def update_application(
                     409,
                     "Use the submission workflow to record a real submission with confirmation evidence.",
                 )
+            if body.draft_status == "ready_to_submit":
+                from app.db.models import ApplicationReview
+                latest_review = db.scalar(
+                    select(ApplicationReview)
+                    .where(ApplicationReview.application_id == application.id)
+                    .order_by(ApplicationReview.created_at.desc())
+                )
+                if latest_review is None or latest_review.decision != "approved":
+                    raise HTTPException(409, "An administrator must approve the latest internal review before the application can be marked Ready to submit.")
             if application.draft_status != body.draft_status:
                 previous = application.draft_status
                 application.draft_status = body.draft_status

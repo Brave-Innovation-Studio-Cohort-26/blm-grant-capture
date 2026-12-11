@@ -56,4 +56,24 @@ class WorkspaceContractTests(unittest.TestCase):
   body=application_content.NarrativeBody(sections={"need":"Test narrative"})
   self.assertIn("need",body.sections)
 
+
+
+class ApplicationReadinessTests(unittest.TestCase):
+ def test_readiness_lists_missing_sections_and_profile(self):
+  app=SimpleNamespace(id=7,portal_url=None)
+  result=application_content.evaluate_application_readiness(app,None,None,None,[],None)
+  self.assertFalse(result["ready"])
+  self.assertIn("organization_legal_name",{x["key"] for x in result["blockers"]})
+  self.assertIn("narrative_statement_of_need",{x["key"] for x in result["blockers"]})
+ def test_readiness_passes_when_all_requirements_are_present(self):
+  app=SimpleNamespace(id=8,portal_url="https://funder.example/apply")
+  profile=SimpleNamespace(legal_name="Brave Like Me",mission="Create joy")
+  narrative=SimpleNamespace(version=2,sections={k:"Completed" for k in application_content.REQUIRED_NARRATIVE_SECTIONS})
+  budget=SimpleNamespace(version=1,line_items=[{"amount":"100"}],requested_total=Decimal("100"))
+  documents=[SimpleNamespace(category="supporting")]
+  review=SimpleNamespace(decision="approved")
+  result=application_content.evaluate_application_readiness(app,profile,narrative,budget,documents,review)
+  self.assertTrue(result["ready"])
+  self.assertEqual(result["blockers"],[])
+
 if __name__=="__main__":unittest.main()

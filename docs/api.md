@@ -289,3 +289,19 @@ Representative error bodies:
 The `fields` array varies with the submitted data. Request-schema validation errors can use FastAPI's standard validation-error format instead of this lifecycle-gate shape.
 
 Use the running service's OpenAPI document as the definitive schema reference; examples above are illustrative, not live records.
+
+
+## Application workspace (new migration required)
+
+All routes below require an authenticated session. Mutations enforce Grant Writer/Admin where noted. Apply `dashboard/supabase/migrations/20261211_application_workspace.sql` after existing migrations before enabling these endpoints.
+
+- `GET /api/applications/{id}/workspace` — list documents, budget versions, submission records, correspondence and obligations.
+- `POST /api/applications/{id}/documents` — multipart upload fields `file` and optional `category`; allowed PDF, Office, CSV, TXT and image extensions, 15 MiB maximum.
+- `GET /api/applications/{id}/documents/{document_id}/download` — download a document belonging to that application.
+- `PUT /api/applications/{id}/budget` — save a new budget version with `line_items` (array of category/description/amount) and optional `narrative`. The budget total becomes the requested amount.
+- `POST /api/applications/{id}/package` — create a retained ZIP package with manifest, latest budget and application documents.
+- `POST /api/applications/{id}/submissions` — record an actual external submission. Requires `channel`, `destination`, timezone-aware `submitted_at`, explicit `attests_submitted: true`, and either a confirmation reference or evidence document. Optional `package_document_id` and `evidence_document_id` must belong to the same application. This endpoint records the human attestation and evidence; it does not send the application.
+- `POST /api/applications/{id}/correspondence` — log incoming/outgoing funder correspondence and optional follow-up date/owner.
+- `POST /api/applications/{id}/obligations` and `PATCH /api/applications/{id}/obligations/{obligation_id}` — create/update award obligations; creation requires an approved application.
+
+The legacy `PATCH /api/applications/{id}` route no longer accepts `draft_status: submitted`; it returns HTTP 409 and directs clients to the submission-evidence workflow. CORS permits the workspace's PUT and DELETE methods in addition to existing methods.

@@ -35,6 +35,6 @@ async function hydrate(){
  }
 }
 var observer=new MutationObserver(hydrate);
-function start(){var d=document.getElementById(dialogId);if(d)observer.observe(d,{childList:true,subtree:true,attributes:true,attributeFilter:["open"]});hydrate();}
+function start(){if(document.body)observer.observe(document.body,{childList:true,subtree:true});hydrate();}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
 })();

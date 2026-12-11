@@ -1,4 +1,4 @@
-const { test, expect } = require("@playwright/test");
+undefinedconst { test, expect } = require("@playwright/test");
 
 const emptyWorkspace = {
   documents: [], budgets: [], submissions: [], correspondence: [],
@@ -18,6 +18,7 @@ test("application content workspace loads and saves a versioned narrative", asyn
   await page.route("**/api/applications/42/workspace", route =>
     route.fulfill({ json: { documents: [], budgets: [], submissions: [], correspondence: [], portal_url: null, obligations: [] } })
   );
+  await page.route("**/api/applications/42/readiness", route => route.fulfill({json:{application_id:42,ready:false,checks:[{key:"organization_legal_name",label:"Organization legal name",passed:true},{key:"budget",label:"Application budget",passed:false}],blockers:[{key:"budget",label:"Application budget"}]}}));
   await page.route("**/api/applications/organization-profile", route =>
     route.fulfill({ json: profile })
   );
@@ -51,6 +52,7 @@ test("review UI sends an explicit review decision and comments", async ({ page }
   await page.route("**/api/applications/42/workspace", route =>
     route.fulfill({ json: { documents: [], budgets: [], submissions: [], correspondence: [], portal_url: null, obligations: [] } })
   );
+  await page.route("**/api/applications/42/readiness", route => route.fulfill({json:{application_id:42,ready:false,checks:[{key:"organization_legal_name",label:"Organization legal name",passed:true},{key:"budget",label:"Application budget",passed:false}],blockers:[{key:"budget",label:"Application budget"}]}}));
   await page.route("**/api/applications/organization-profile", route =>
     route.fulfill({ json: profile })
   );
@@ -77,4 +79,30 @@ test("review UI sends an explicit review decision and comments", async ({ page }
     decision: "changes_requested",
     comments: "Please clarify the outcome measures.",
   });
+});
+
+test("readiness checklist displays blockers returned by the API", async ({ page }) => {
+  await page.route("**/api/applications/42/workspace", route =>
+    route.fulfill({ json: emptyWorkspace })
+  );
+  await page.route("**/api/applications/organization-profile", route =>
+    route.fulfill({ json: profile })
+  );
+  await page.route("**/api/applications/42/narratives", route =>
+    route.fulfill({ json: { items: [] } })
+  );
+  await page.route("**/api/applications/42/review", route =>
+    route.fulfill({ json: { items: [] } })
+  );
+  await page.route("**/api/applications/42/readiness", route =>
+    route.fulfill({ json: { application_id: 42, ready: false, checks: [
+      { key: "organization_legal_name", label: "Organization legal name", passed: true },
+      { key: "budget", label: "Application budget", passed: false }
+    ], blockers: [{ key: "budget", label: "Application budget" }] } })
+  );
+  await page.goto("/");
+  await page.evaluate(() => window.openApplicationWorkspace(42));
+  await expect(page.getByRole("heading", { name: "Application readiness" })).toBeVisible();
+  await expect(page.getByText("Application is not ready: 1 item(s) need attention.")).toBeVisible();
+  await expect(page.getByText("Application budget")).toBeVisible();
 });

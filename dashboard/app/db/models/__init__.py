@@ -1,6 +1,7 @@
 """Database model registry."""
 
 from app.db.models.document import Document
+from app.db.models.extraction_run import ExtractionRun
 from app.db.models.ingestion_run import IngestionRun
 from app.db.models.grant_finder_import import GrantFinderRecord, GrantImportBatch
 from app.db.models.application import ApplicationStatusEvent, GrantApplication, GrantReceipt
@@ -11,6 +12,7 @@ from app.db.models.requirement import Requirement
 __all__ = [
     "AuditEvent",
     "Document",
+    "ExtractionRun",
     "ApplicationStatusEvent",
     "GrantApplication",
     "GrantFinderRecord",

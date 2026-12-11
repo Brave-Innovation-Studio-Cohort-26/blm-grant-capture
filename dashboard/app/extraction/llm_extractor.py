@@ -157,7 +157,7 @@ def generate_json(system: str, prompt: str, schema: type[T]) -> T:
                 "%s attempt %d failed (%s); retrying in %ds",
                 provider,
                 attempt,
-                error,
+                type(error).__name__,
                 wait,
             )
             time.sleep(wait)

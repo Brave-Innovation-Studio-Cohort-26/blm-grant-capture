@@ -65,8 +65,8 @@ async function mockAuthApi(page, { factorEnrolled }) {
 
 async function signIn(page) {
   await page.goto("/");
-  await page.getByLabel("Email").fill("admin@example.org");
-  await page.getByLabel("Password").fill("placeholder-password");
+  await page.locator("#api-email").fill("admin@example.org");
+  await page.locator("#api-password").fill("placeholder-password");
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 

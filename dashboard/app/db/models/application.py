@@ -28,6 +28,7 @@ class GrantApplication(Base):
     )
     outcome: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'pending'"))
     requested_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    portal_url: Mapped[str | None] = mapped_column(Text)
     awarded_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     submitted_at: Mapped[date | None] = mapped_column(Date)
     decision_at: Mapped[date | None] = mapped_column(Date)

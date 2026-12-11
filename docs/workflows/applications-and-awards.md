@@ -50,3 +50,19 @@ The received date cannot be in the future and cumulative receipts cannot exceed 
 - **Outstanding**: awarded amount less recorded receipts.
 
 For reporting, see [Run and export reports](reporting.md).
+
+
+## Prepare an application workspace
+
+Open an existing application cycle from its grant profile and choose **Open application workspace**. The workspace provides:
+
+- **Supporting documents:** upload private application files (PDF, DOC/DOCX, XLS/XLSX, CSV, TXT, PNG, JPG) up to 15 MiB. Documents are scoped to the application and can be downloaded from its workspace.
+- **Budget builder:** save a new, versioned budget using line items with category, description, and amount. The server validates amounts and updates the application's requested amount to the saved budget total.
+- **Final package:** generate a ZIP containing a manifest, latest saved budget, and application documents. The package is retained as a private application document.
+- **Submission evidence:** after setting the application to Ready to submit, record the actual channel, destination, timezone-aware submission timestamp, confirmation reference or uploaded evidence, and optional package document. Confirm explicitly that the application was actually sent. Only this workflow changes the status to Submitted.
+- **Funder correspondence:** log incoming/outgoing contacts and optional follow-up dates.
+- **Award obligations:** after an award decision, add reporting/deliverable obligations and due dates.
+
+The portal handoff remains a human task: the workspace records a portal URL/email destination and submission evidence but does not log in to funder portals or send email. A generated ZIP is a working package, not a guarantee that a funder's unique form, signatures, or attachments are complete. Review funder instructions and the final package before submission.
+
+The new workspace schema migration must be applied to the target Supabase project before using these routes. Do not apply it directly to production without the normal backup and release approval process.

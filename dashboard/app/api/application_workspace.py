@@ -7,7 +7,7 @@ from pathlib import PurePosixPath
 from urllib.parse import urlsplit
 from fastapi import APIRouter,Depends,File,Form,HTTPException,UploadFile
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel,ConfigDict,Field
+from pydantic import BaseModel,ConfigDict,Field,field_validator
 from sqlalchemy import select,func
 from sqlalchemy.orm import Session
 from app.api.auth import AuthenticatedUser
@@ -23,6 +23,13 @@ class Body(BaseModel):
  model_config=ConfigDict(extra="forbid")
 class PortalBody(Body):
  portal_url:str=Field(min_length=8,max_length=2048)
+ @field_validator("portal_url")
+ @classmethod
+ def validate_portal_url(cls,value):
+  parsed=urlsplit(value.strip())
+  if parsed.scheme!="https" or not parsed.hostname or parsed.username or parsed.password:
+   raise ValueError("Funder portal must be a valid HTTPS URL without embedded credentials.")
+  return value.strip()
 class BudgetBody(Body):
  line_items:list[dict]=Field(max_length=100)
  narrative:str|None=Field(default=None,max_length=20000)

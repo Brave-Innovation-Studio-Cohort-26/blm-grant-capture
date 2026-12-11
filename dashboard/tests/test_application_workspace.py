@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import Mock, patch
 from fastapi import HTTPException
 from pydantic import ValidationError
-from app.api import applications, application_workspace
+from app.api import applications, application_workspace, application_content
 
 USER={"id":"11111111-1111-4111-8111-111111111111","email":"writer@example.org"}
 
@@ -38,5 +38,22 @@ class WorkspaceContractTests(unittest.TestCase):
   self.assertIn(".pdf",application_workspace.ALLOWED)
   self.assertNotIn(".exe",application_workspace.ALLOWED)
   self.assertEqual(application_workspace.MAX_FILE,15*1024*1024)
+
+
+ def test_review_decision_is_limited_to_supported_values(self):
+  body=application_content.ReviewBody(decision="approved",comments="Reviewed.")
+  self.assertEqual(body.decision,"approved")
+  with self.assertRaises(ValidationError):
+   application_content.ReviewBody(decision="submitted")
+ def test_organization_profile_requires_legal_name(self):
+  with self.assertRaises(ValidationError):
+   application_content.ProfileBody(legal_name="")
+  body=application_content.ProfileBody(legal_name="Brave Like Me Foundation",mission="Joy for children.")
+  self.assertEqual(body.programs,[])
+ def test_narrative_requires_at_least_one_section(self):
+  with self.assertRaises(ValidationError):
+   application_content.NarrativeBody(sections={})
+  body=application_content.NarrativeBody(sections={"need":"Test narrative"})
+  self.assertIn("need",body.sections)
 
 if __name__=="__main__":unittest.main()

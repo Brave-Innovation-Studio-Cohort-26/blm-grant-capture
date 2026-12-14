@@ -8,7 +8,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from app.api.auth import AuthenticatedUser
 from app.db.database import get_db, get_worker_session_factory
-from app.db.models import UserRole, GrantApplication, OrganizationProfile, ApplicationNarrative, ApplicationReview
+from app.db.models import UserRole, GrantApplication, OrganizationProfile, ApplicationNarrative, ApplicationReview, ApplicationDocument, ApplicationBudget
 from app.pipeline.audit import record_audit
 from app.pipeline.rules import GateError, require
 
@@ -42,6 +42,7 @@ def get_app(db,aid):
  return a
 @router.get("/organization-profile")
 def read_profile(user:AuthenticatedUser,db:Session=Depends(get_db)):
+ need(db,user,"grant_writer","read the organization profile")
  p=db.get(OrganizationProfile,1)
  if p is None:return {"legal_name":"","mission":"","ein":"","address":{},"contact":{},"programs":[],"standard_answers":{}}
  return {k:getattr(p,k) for k in ("legal_name","mission","ein","address","contact","programs","standard_answers")}
@@ -59,6 +60,7 @@ def save_profile(body:ProfileBody,user:AuthenticatedUser):
   return {"saved":True}
 @router.get("/{application_id}/narratives")
 def list_narratives(application_id:int,user:AuthenticatedUser,db:Session=Depends(get_db)):
+ need(db,user,"grant_writer","read application narratives")
  get_app(db,application_id)
  rows=db.scalars(select(ApplicationNarrative).where(ApplicationNarrative.application_id==application_id).order_by(ApplicationNarrative.version.desc())).all()
  return {"items":[{"id":x.id,"version":x.version,"sections":x.sections,"created_at":x.created_at} for x in rows]}
@@ -75,6 +77,7 @@ def save_narrative(application_id:int,body:NarrativeBody,user:AuthenticatedUser)
   return {"id":n.id,"version":version}
 @router.get("/{application_id}/review")
 def review_history(application_id:int,user:AuthenticatedUser,db:Session=Depends(get_db)):
+ need(db,user,"grant_writer","read application review history")
  get_app(db,application_id)
  rows=db.scalars(select(ApplicationReview).where(ApplicationReview.application_id==application_id).order_by(ApplicationReview.created_at.desc())).all()
  return {"items":[{"id":x.id,"decision":x.decision,"comments":x.comments,"reviewer_id":str(x.reviewer_id),"created_at":x.created_at} for x in rows]}
@@ -90,3 +93,39 @@ def submit_review(application_id:int,body:ReviewBody,user:AuthenticatedUser):
   record_audit(db,entity_type="application_review",entity_id=r.id,action=body.decision,actor=user,before=None,after={"application_id":application_id,"decision":body.decision})
   db.commit()
   return {"id":r.id,"decision":r.decision}
+
+
+REQUIRED_NARRATIVE_SECTIONS = (
+ "statement_of_need", "organization_background", "program_description",
+ "goals_and_outcomes", "evaluation_plan", "sustainability",
+)
+
+def evaluate_application_readiness(application, profile, narrative, budget, documents, review):
+ """Return objective completeness checks; this does not submit or change status."""
+ checks = [
+  {"key":"organization_legal_name","label":"Organization legal name","passed":bool(profile and profile.legal_name.strip())},
+  {"key":"organization_mission","label":"Organization mission","passed":bool(profile and profile.mission.strip())},
+  {"key":"funder_portal","label":"Funder portal URL","passed":bool(application.portal_url and application.portal_url.startswith("https://"))},
+  {"key":"budget","label":"Application budget","passed":bool(budget and budget.line_items and budget.requested_total is not None and budget.requested_total > 0)},
+  {"key":"supporting_documents","label":"Supporting documents","passed":any(d.category != "submission_package" for d in documents)},
+  {"key":"internal_approval","label":"Internal review approval","passed":bool(review and review.decision == "approved")},
+ ]
+ sections = narrative.sections if narrative else {}
+ for key in REQUIRED_NARRATIVE_SECTIONS:
+  checks.append({"key":"narrative_"+key,"label":key.replace("_"," ").capitalize(),"passed":bool(str(sections.get(key,"")).strip())})
+ blockers=[{"key":x["key"],"label":x["label"]} for x in checks if not x["passed"]]
+ return {"application_id":application.id,"ready":not blockers,"checks":checks,"blockers":blockers,
+         "narrative_version":narrative.version if narrative else None,
+         "budget_version":budget.version if budget else None,
+         "review_decision":review.decision if review else None}
+
+@router.get("/{application_id}/readiness")
+def application_readiness(application_id:int,user:AuthenticatedUser,db:Session=Depends(get_db)):
+ need(db,user,"grant_writer","read application readiness details")
+ application=get_app(db,application_id)
+ profile=db.get(OrganizationProfile,1)
+ narrative=db.scalar(select(ApplicationNarrative).where(ApplicationNarrative.application_id==application_id).order_by(ApplicationNarrative.version.desc()))
+ budget=db.scalar(select(ApplicationBudget).where(ApplicationBudget.application_id==application_id).order_by(ApplicationBudget.version.desc()))
+ documents=db.scalars(select(ApplicationDocument).where(ApplicationDocument.application_id==application_id)).all()
+ review=db.scalar(select(ApplicationReview).where(ApplicationReview.application_id==application_id).order_by(ApplicationReview.created_at.desc()))
+ return evaluate_application_readiness(application,profile,narrative,budget,documents,review)

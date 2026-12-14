@@ -321,3 +321,8 @@ These routes require the application-content migration in `20261211_application_
 - Moving an application to `ready_to_submit` now requires the latest review record to be approved. A new changes-requested review therefore blocks readiness until a subsequent approval is recorded.
 
 Narrative data is stored as named JSON sections so funder-specific prompts can be assembled without overwriting previous versions. The browser print action can be used to create a PDF copy; it is not a completed funder-specific form.
+
+
+## Application readiness checklist
+
+- `GET /api/applications/{id}/readiness` — returns a per-field readiness checklist, blocker list, and latest narrative/budget/review versions. The endpoint is advisory and read-only: it does not change application status or submit an application. It currently checks organization legal name and mission, HTTPS portal URL, a non-empty positive budget, at least one supporting document, latest internal approval, and all six standard narrative sections. Funder-specific eligibility questions, signatures, and attachments still require a funder-specific checklist.

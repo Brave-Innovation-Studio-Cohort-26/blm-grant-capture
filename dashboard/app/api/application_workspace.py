@@ -39,7 +39,7 @@ def validate_upload(filename:str,data:bytes)->str:
  if suffix==".pdf":
   valid=data.startswith(b"%PDF-")
  elif suffix==".png":
-  valid=data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+  valid=data.startswith(b"\x89PNG\r\n\\x1a\n")
  elif suffix in {".jpg",".jpeg"}:
   valid=data.startswith(b"\\xff\\xd8\\xff") and data.endswith(b"\\xff\\xd9")
  elif suffix in {".doc",".xls"}:
@@ -55,7 +55,7 @@ def validate_upload(filename:str,data:bytes)->str:
  else:
   try:
    decoded=data.decode("utf-8-sig")
-   valid="\\x00" not in decoded and all(ord(ch)>=32 or ch in "\\r\\n\\t" for ch in decoded)
+   valid="\\x00" not in decoded and all(ord(ch)>=32 or ch in "\r\n\t" for ch in decoded)
   except UnicodeDecodeError:
    valid=False
  if not valid:raise HTTPException(415,"File contents do not match the supported file type.")

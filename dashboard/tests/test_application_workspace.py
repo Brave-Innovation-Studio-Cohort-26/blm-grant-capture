@@ -84,14 +84,14 @@ class UploadContentValidationTests(unittest.TestCase):
    application_workspace.validate_upload("application.pdf",b"MZ fake executable")
   self.assertEqual(raised.exception.status_code,415)
  def test_pdf_returns_server_determined_content_type(self):
-  self.assertEqual(application_workspace.validate_upload("application.pdf",b"%PDF-1.7\\n"),"application/pdf")
+  self.assertEqual(application_workspace.validate_upload("application.pdf",b"%PDF-1.7\n"),"application/pdf")
  def test_text_file_rejects_binary_payload(self):
   with self.assertRaises(HTTPException):
-   application_workspace.validate_upload("notes.txt",b"hello\\x00world")
+   application_workspace.validate_upload("notes.txt",b"hello\x00world")
  def test_text_file_accepts_utf8(self):
   self.assertEqual(application_workspace.validate_upload("notes.txt","Grant narrative".encode()),"text/plain")
  def test_docx_requires_valid_office_archive(self):
   with self.assertRaises(HTTPException):
-   application_workspace.validate_upload("fake.docx",b"PK\\x03\\x04not a real office file")
+   application_workspace.validate_upload("fake.docx",b"PK\x03\x04not a real office file")
 
 if __name__=="__main__":unittest.main()

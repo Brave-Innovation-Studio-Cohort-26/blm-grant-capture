@@ -19,6 +19,47 @@ from app.pipeline.rules import GateError,require
 router=APIRouter(prefix="/applications",tags=["application-workspace"])
 MAX_FILE=15*1024*1024
 ALLOWED={".pdf",".docx",".doc",".xlsx",".xls",".csv",".txt",".png",".jpg",".jpeg"}
+
+UPLOAD_TYPES={
+ ".pdf":"application/pdf",
+ ".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+ ".doc":"application/msword",
+ ".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+ ".xls":"application/vnd.ms-excel",
+ ".csv":"text/csv",
+ ".txt":"text/plain",
+ ".png":"image/png",
+ ".jpg":"image/jpeg",
+ ".jpeg":"image/jpeg",
+}
+def validate_upload(filename:str,data:bytes)->str:
+ """Validate file bytes against the claimed extension; client MIME is never trusted."""
+ suffix=PurePosixPath(filename).suffix.lower()
+ if suffix not in UPLOAD_TYPES:raise HTTPException(415,"Unsupported document type.")
+ if suffix==".pdf":
+  valid=data.startswith(b"%PDF-")
+ elif suffix==".png":
+  valid=data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+ elif suffix in {".jpg",".jpeg"}:
+  valid=data.startswith(b"\\xff\\xd8\\xff") and data.endswith(b"\\xff\\xd9")
+ elif suffix in {".doc",".xls"}:
+  valid=data.startswith(bytes.fromhex("D0CF11E0A1B11AE1"))
+ elif suffix in {".docx",".xlsx"}:
+  try:
+   with zipfile.ZipFile(io.BytesIO(data)) as archive:
+    names=set(archive.namelist())
+    valid=("[Content_Types].xml" in names and
+      ("word/document.xml" in names if suffix==".docx" else "xl/workbook.xml" in names))
+  except (zipfile.BadZipFile, OSError):
+   valid=False
+ else:
+  try:
+   decoded=data.decode("utf-8-sig")
+   valid="\\x00" not in decoded and all(ord(ch)>=32 or ch in "\\r\\n\\t" for ch in decoded)
+  except UnicodeDecodeError:
+   valid=False
+ if not valid:raise HTTPException(415,"File contents do not match the supported file type.")
+ return UPLOAD_TYPES[suffix]
 class Body(BaseModel):
  model_config=ConfigDict(extra="forbid")
 class PortalBody(Body):
@@ -98,8 +139,7 @@ async def upload_document(application_id:int,user:AuthenticatedUser,file:UploadF
   if not data or len(data)>MAX_FILE:raise HTTPException(413,"File must be between 1 byte and 15 MiB.")
   if category not in {"supporting","budget","letter","evidence","submission_receipt"}:raise HTTPException(422,"Unsupported document category.")
   key=f"applications/{application_id}/{uuid.uuid4().hex}/{name}"
-  detected_type=file.content_type or "application/octet-stream"
-  if detected_type not in {"application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/msword","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-excel","text/csv","text/plain","image/png","image/jpeg","application/octet-stream"}:raise HTTPException(415,"Unsupported document content type.")
+  detected_type=validate_upload(name,data)
   try:get_storage().put(key,data,detected_type)
   except Exception as e:raise HTTPException(502,"Document storage upload failed.") from e
   d=ApplicationDocument(application_id=application_id,filename=name,object_key=key,content_type=detected_type,size_bytes=len(data),category=category[:80],uploaded_by=uuid.UUID(user["id"]))

@@ -1,4 +1,4 @@
-undefinedconst { test, expect } = require("@playwright/test");
+const { test, expect } = require("@playwright/test");
 
 const emptyWorkspace = {
   documents: [], budgets: [], submissions: [], correspondence: [],

@@ -27,6 +27,10 @@ dependencies = [
 [tool.vercel]
 entrypoint = "app.main:app"
 
+# Runs before a new version goes live. A failed migration fails the build.
+[tool.vercel.scripts]
+build = "python scripts/migrate.py"
+
 # The dashboard is deployed as an app, not published as a package.
 [tool.uv]
 package = false

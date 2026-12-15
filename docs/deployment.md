@@ -19,6 +19,24 @@ Before deployment:
 
 Vercel Cron must send the configured bearer secret to the scheduled route.
 
+### Automatic database migrations
+
+Every production build runs `dashboard/scripts/migrate.py` before the new version goes live. It applies each new file in `dashboard/supabase/migrations/` in filename order and records it in `grants.schema_migrations`. If a migration fails, all pending migrations are rolled back, the build fails, and the previous version stays live. Preview builds skip this step.
+
+One-time setup, in the Vercel project that serves production:
+
+1. Add `MIGRATION_DATABASE_URL`, marked Sensitive, for the **Production** environment only. Use the Supabase transaction-pooler URI for the `postgres` owner role (port 6543, `sslmode=require`). The API and worker roles cannot change the schema.
+2. Confirm **Settings → Build and Deployment → Build Command** is not overridden. A dashboard override replaces the command in `pyproject.toml`.
+3. Redeploy and check that the build log says `Database is up to date.` or lists the applied files. A `MIGRATION_DATABASE_URL is not set` warning means migrations did not run.
+
+Writing a migration:
+
+- Name it `YYYYMMDD_description.sql`, dated after the newest existing file, and add it to `tests/validate_postgres_migrations.py`.
+- Never edit a file after it has been applied; add a new one. An edited file stops the deployment.
+- Keep it compatible with the version that is still live, because the database changes shortly before the code does.
+- Do not use statements that cannot run in a transaction, such as `CREATE INDEX CONCURRENTLY`.
+- Rolling back a deployment does not undo its migrations.
+
 ## Verification
 
 After deployment:

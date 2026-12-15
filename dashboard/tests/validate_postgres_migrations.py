@@ -40,6 +40,7 @@ def main() -> None:
         apply_sql(connection, "supabase/migrations/20261210_grant_finder_agent_runs.sql")
         apply_sql(connection, "supabase/migrations/20261211_application_workspace.sql")
         apply_sql(connection, "supabase/migrations/20261215_workspace_audit_types.sql")
+        apply_sql(connection, "supabase/migrations/20261216_application_links.sql")
         rows = connection.execute(
             """
             SELECT gmail_message_id, status, next_retry_at

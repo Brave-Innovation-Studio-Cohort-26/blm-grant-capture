@@ -95,6 +95,14 @@ class Opportunity(Base):
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
 
+    # Where to apply; filled by app/opportunities/application_links.py.
+    application_url: Mapped[str | None] = mapped_column(Text)
+    application_url_kind: Mapped[str | None] = mapped_column(Text)
+    application_url_source: Mapped[str | None] = mapped_column(Text)
+    application_url_status: Mapped[str | None] = mapped_column(Text)
+    application_url_note: Mapped[str | None] = mapped_column(Text)
+    application_url_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     requirements: Mapped[list[Requirement]] = relationship(
         back_populates="opportunity",
         cascade="all, delete-orphan",

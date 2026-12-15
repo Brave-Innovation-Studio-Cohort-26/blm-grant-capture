@@ -107,3 +107,19 @@ test("readiness checklist displays blockers returned by the API", async ({ page 
   await expect(page.getByText("Application is not ready: 1 item(s) need attention.")).toBeVisible();
   await expect(page.getByText("Application budget")).toBeVisible();
 });
+
+test("automatically found portal link is prefilled and labelled", async ({ page }) => {
+  await page.route("**/api/applications/42/workspace", route =>
+    route.fulfill({ json: { ...emptyWorkspace, portal_url: "https://funder.example/apply?a=1&b=2", portal_url_source: "automatic" } })
+  );
+  await page.route("**/api/applications/42/readiness", route => route.fulfill({json:{application_id:42,ready:false,checks:[],blockers:[]}}));
+  await page.route("**/api/applications/organization-profile", route => route.fulfill({ json: profile }));
+  await page.route("**/api/applications/42/narratives", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/applications/42/review", route => route.fulfill({ json: { items: [] } }));
+
+  await page.goto("/");
+  await page.evaluate(() => window.openApplicationWorkspace(42));
+
+  await expect(page.getByLabel("Official application portal URL")).toHaveValue("https://funder.example/apply?a=1&b=2");
+  await expect(page.getByText("Found automatically.")).toBeVisible();
+});

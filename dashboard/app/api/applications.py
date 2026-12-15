@@ -250,6 +250,8 @@ def create_application(
             opportunity_id=opportunity_id,
             application_cycle=body.application_cycle,
             requested_amount=body.requested_amount,
+            portal_url=opportunity.application_url,
+            portal_url_source="automatic" if opportunity.application_url else None,
             created_by=uuid.UUID(user["id"]),
         )
         db.add(application)
@@ -257,7 +259,8 @@ def create_application(
         _event(db, application, user, "draft_status", None, application.draft_status)
         record_audit(db, entity_type="application", entity_id=application.id, action="create", actor=user,
                      before=None, after={"opportunity_id": opportunity_id, "application_cycle": application.application_cycle,
-                                         "draft_status": application.draft_status, "requested_amount": application.requested_amount})
+                                         "draft_status": application.draft_status, "requested_amount": application.requested_amount,
+                                         "portal_url": application.portal_url})
         db.commit()
         return {"id": application.id, "opportunity_id": opportunity_id,
                 "application_cycle": application.application_cycle}

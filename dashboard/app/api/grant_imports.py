@@ -25,6 +25,7 @@ from app.extraction.grant_finder_prompt import GRANT_FINDER_SYSTEM_INSTRUCTION, 
 from app.extraction.grant_finder_schemas import GrantFinderExtractionResult
 from app.extraction.grant_finder_validation import validate_grant_finder_record
 from app.extraction.llm_extractor import generate_json
+from app.opportunities.application_links import use_official_url
 from app.opportunities.normalization import normalize_identity
 from app.pipeline import rules
 from app.pipeline.audit import record_audit
@@ -352,6 +353,9 @@ def commit_import(
                 # Preserve canonical decisions while retaining every source discovery URL.
                 previous_payload = dict(existing.payload or {})
                 existing.payload = _merge_import_payload(previous_payload, payload, batch.id)
+                opportunity = db.get(Opportunity, existing.opportunity_id)
+                if opportunity is not None:
+                    use_official_url(db, opportunity, payload.get("official_url"))
                 imported_ids.append(existing.opportunity_id)
                 merged += 1
                 continue
@@ -403,6 +407,7 @@ def commit_import(
                 # Do not overwrite existing deadlines, amounts, notes, status, or decisions.
                 if opportunity.funder is None and funder:
                     opportunity.funder = funder
+            use_official_url(db, opportunity, payload.get("official_url"))
             record = GrantFinderRecord(
                 import_batch_id=batch.id,
                 opportunity_id=opportunity.opportunity_id,

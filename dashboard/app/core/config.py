@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-opus-5-5"
     anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
 
+    # Finds each grant's application page by web search. A batch size of 0 turns it off.
+    application_link_model: str = "claude-sonnet-5-5"
+    application_link_batch_size: int = Field(default=10, ge=0, le=20)
+
     # Grant Finder (Claude Managed Agent). Site logins live in the agent's vault
     # on the Claude Platform, never here; only the IDs are configured.
     grant_finder_agent_id: str | None = None

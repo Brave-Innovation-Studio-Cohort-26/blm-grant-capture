@@ -57,6 +57,9 @@ class OpportunitySummary(BaseModel):
     notes: str | None = None
     source: str | None = None
     version: int = 1
+    application_url: str | None = None
+    application_url_kind: str | None = None
+    application_url_status: str | None = None
 
 
 class OpportunityDetail(OpportunitySummary):

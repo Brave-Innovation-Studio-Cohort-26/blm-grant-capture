@@ -203,6 +203,7 @@ All entries below require an authenticated user session unless stated otherwise.
 | `GET /api/cron/ingest` | Bearer `CRON_SECRET` | Service credential, not an end-user role; processes a bounded batch (default up to 5 messages) |
 | `GET /api/cron/weekly` | Bearer `CRON_SECRET` | Service credential; starts the Grant Finder agent, collects finished agent runs, then runs a Gmail ingestion batch |
 | `GET /api/cron/grant-finder/start`, `GET /api/cron/grant-finder/collect` | Bearer `CRON_SECRET` | Service credential; start one Grant Finder agent session / stage finished sessions as import previews |
+| `GET /api/cron/application-links` | Bearer `CRON_SECRET` | Service credential; searches the web for the next batch of grants without a confirmed application link |
 
 `GET /api/pipeline/roles` is also admin-only. `GET /api/ingestion-runs` and other business reads require authentication but are available to all application roles.
 

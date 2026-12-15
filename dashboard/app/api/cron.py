@@ -70,6 +70,14 @@ def grant_finder_collect() -> dict:
     return collect_runs(_grant_finder_session_factory())
 
 
+@router.get("/application-links", dependencies=[Depends(require_cron_secret)])
+def application_links() -> dict:
+    """Find application pages for the next batch of grants that do not have one."""
+    from app.opportunities.application_links import find_links
+
+    return find_links(_grant_finder_session_factory())
+
+
 # Seconds of the 300 s function limit that the weekly run may spend in total
 # before ingestion stops picking up new emails (same 30 s margin as ingestion).
 WEEKLY_TIME_BUDGET_SECONDS = 270

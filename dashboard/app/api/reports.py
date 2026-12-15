@@ -29,7 +29,7 @@ _HEADER = (
 
 def _report_items(
     db: Session, cycle: int | None, start_date: date | None, end_date: date | None
-) -> list[dict]:
+) -> tuple[int, list[dict]]:
     if start_date and end_date and start_date > end_date:
         raise HTTPException(422, "start_date must be on or before end_date.")
     return _read_items(db, cycle=cycle, start_date=start_date, end_date=end_date)
@@ -90,8 +90,8 @@ def portfolio_report(
     end_date: date | None = None,
     db: Session = Depends(get_db),
 ) -> dict:
-    items = _report_items(db, cycle, start_date, end_date)
-    return {"summary": _summary(items), "items": items}
+    total, items = _report_items(db, cycle, start_date, end_date)
+    return {"summary": _summary(items), "items": items, "total": total}
 
 
 def _csv_cell(value: object) -> str:
@@ -107,7 +107,7 @@ def export_portfolio_csv(
     end_date: date | None = None,
     db: Session = Depends(get_db),
 ) -> Response:
-    items = _report_items(db, cycle, start_date, end_date)
+    _, items = _report_items(db, cycle, start_date, end_date)
     output = io.StringIO()
     writer = csv.writer(output, quoting=csv.QUOTE_ALL, lineterminator="\r\n")
     writer.writerow(_HEADER)

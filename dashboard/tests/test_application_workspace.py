@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import Mock, patch
 from fastapi import HTTPException
 from pydantic import ValidationError
-from app.api import applications, application_workspace, application_content
+from app.api import applications, application_workspace, application_content, reports
 
 USER={"id":"11111111-1111-4111-8111-111111111111","email":"writer@example.org"}
 
@@ -93,5 +93,36 @@ class UploadContentValidationTests(unittest.TestCase):
  def test_docx_requires_valid_office_archive(self):
   with self.assertRaises(HTTPException):
    application_workspace.validate_upload("fake.docx",b"PK\x03\x04not a real office file")
+
+
+class PortfolioReportContractTests(unittest.TestCase):
+ def test_report_items_preserves_total_and_items_contract(self):
+  expected_items=[{"id":1}]
+  with patch("app.api.reports._read_items",return_value=(1,expected_items)):
+   result=reports._report_items(Mock(),None,None,None)
+  self.assertEqual(result,(1,expected_items))
+
+ def test_portfolio_report_unpacks_count_and_summarizes_items(self):
+  item={
+   "submitted_at":None,"outcome":"pending","awarded_amount":None,
+   "received_total":Decimal("0"),"outstanding_amount":None,
+   "requested_amount":Decimal("250"),"application_cycle":2026,
+   "program":"Youth","draft_status":"drafting",
+  }
+  with patch("app.api.reports._report_items",return_value=(3,[item])):
+   result=reports.portfolio_report(USER,None,None,None,Mock())
+  self.assertEqual(result["total"],3)
+  self.assertEqual(result["items"],[item])
+  self.assertEqual(result["summary"]["application_count"],1)
+  self.assertEqual(result["summary"]["potential_requested_total"],Decimal("250"))
+
+ def test_csv_export_unpacks_count_and_iterates_application_rows(self):
+  item={field:None for field in reports._FIELDS}
+  item.update({"application_cycle":2026,"title":"Test grant"})
+  with patch("app.api.reports._report_items",return_value=(1,[item])):
+   response=reports.export_portfolio_csv(USER,None,None,None,Mock())
+  self.assertEqual(response.status_code,200)
+  self.assertIn('"Test grant"',response.body.decode())
+
 
 if __name__=="__main__":unittest.main()

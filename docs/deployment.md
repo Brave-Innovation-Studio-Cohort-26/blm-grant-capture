@@ -19,6 +19,34 @@ Before deployment:
 
 Vercel Cron must send the configured bearer secret to the scheduled route.
 
+### Automatic application links
+
+`/api/cron/application-links` runs daily at 09:00 UTC. It takes up to `APPLICATION_LINK_BATCH_SIZE` active grants (default 10, maximum 20, `0` turns it off), searches the web for where to apply, and saves the link on the grant and its unsubmitted applications. Existing grants are worked through the same way, so no separate backfill is needed.
+
+- It needs `ANTHROPIC_API_KEY` and web search enabled for that Claude organization. Each grant uses up to three web searches plus model tokens, billed to that key. `APPLICATION_LINK_MODEL` sets the model.
+- A link is saved only if the page was really opened and contains the quote given as proof. Otherwise the grant is marked as not found and searched again after 60 days. Failed searches are retried after a day.
+- A link a person entered is never replaced. Automatic links are labelled in the dashboard and should be checked before applying.
+- GrantStation is never opened or searched.
+- Review the first batch before raising the batch size: `SELECT title, funder, application_url, application_url_kind, application_url_status, application_url_note FROM grants.opportunities WHERE application_url_checked_at IS NOT NULL;`. Token and search counts are in the function logs.
+
+### Automatic database migrations
+
+Every production build runs `dashboard/scripts/migrate.py` before the new version goes live. It applies each new file in `dashboard/supabase/migrations/` in filename order and records it in `grants.schema_migrations`. If a migration fails, all pending migrations are rolled back, the build fails, and the previous version stays live. Preview builds skip this step.
+
+One-time setup, in the Vercel project that serves production:
+
+1. Add `MIGRATION_DATABASE_URL`, marked Sensitive, for the **Production** environment only. Use the Supabase transaction-pooler URI for the `postgres` owner role (port 6543, `sslmode=require`). The API and worker roles cannot change the schema.
+2. Confirm **Settings → Build and Deployment → Build Command** is not overridden. A dashboard override replaces the command in `pyproject.toml`.
+3. Redeploy and check that the build log says `Database is up to date.` or lists the applied files. A `MIGRATION_DATABASE_URL is not set` warning means migrations did not run.
+
+Writing a migration:
+
+- Name it `YYYYMMDD_description.sql`, dated after the newest existing file, and add it to `tests/validate_postgres_migrations.py`.
+- Never edit a file after it has been applied; add a new one. An edited file stops the deployment.
+- Keep it compatible with the version that is still live, because the database changes shortly before the code does.
+- Do not use statements that cannot run in a transaction, such as `CREATE INDEX CONCURRENTLY`.
+- Rolling back a deployment does not undo its migrations.
+
 ## Verification
 
 After deployment:

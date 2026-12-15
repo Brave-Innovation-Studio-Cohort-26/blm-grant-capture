@@ -175,6 +175,14 @@
       + '<details><summary>Status history</summary><ul class="lifecycle-history">' + history + "</ul></details></article>";
   }
 
+  function applicationLink(profile) {
+    if (/^https:\/\//.test(profile.application_url || "")) {
+      return '<a href="' + esc(profile.application_url) + '" target="_blank" rel="noopener noreferrer">'
+        + (profile.application_url_kind === "application_form" ? "Application page" : "Funder’s grant page") + " ↗</a> (found automatically)";
+    }
+    return profile.application_url_status === "not_found" ? "No reliable link found. Add one in the application." : "Not searched yet";
+  }
+
   function renderProfile(profile, applications) {
     var dialog = $("#opportunity-detail-dialog");
     var canCreate = ["contributor", "grant_writer", "admin"].includes(state.role);
@@ -185,7 +193,7 @@
       + '</h2><p class="ts-small">' + esc(profile.funder || "Funder not provided") + '</p></div><button class="icon-btn detail-close" type="button" aria-label="Close">×</button></div>'
       + '<dl class="detail-facts"><div><dt>Opportunity status</dt><dd>' + esc(label(profile.status)) + '</dd></div><div><dt>Deadline</dt><dd>' + esc(profile.deadline || "Not provided")
       + '</dd></div><div><dt>Potential award</dt><dd>' + money(profile.award_amount) + '</dd></div><div><dt>Program</dt><dd>' + esc(profile.program || "General/Other")
-      + '</dd></div></dl><section><h3 class="ts-title">Requirements</h3><ul class="detail-list">'
+      + '</dd></div><div><dt>Where to apply</dt><dd>' + applicationLink(profile) + '</dd></div></dl><section><h3 class="ts-title">Requirements</h3><ul class="detail-list">'
       + ((profile.requirements || []).map(function (item) { return "<li>" + esc(item.description) + "</li>"; }).join("") || "<li>No requirements recorded.</li>")
       + '</ul></section><section><h3 class="ts-title">Source documents</h3><ul class="detail-list">'
       + ((profile.documents || []).map(function (item) { return "<li>" + esc(item.filename) + "</li>"; }).join("") || "<li>No documents recorded.</li>")
@@ -332,7 +340,7 @@
     function rows(items,fn){return (items||[]).map(fn).join("")||'<li class="ts-small">Nothing recorded yet.</li>';}
     d.innerHTML='<div class="dialog-head"><div><p class="ts-overline">APPLICATION #'+workspaceId+'</p><h2 class="ts-title-lg">Prepare, submit and manage</h2><p class="ts-small">Manage evidence, budget, submission proof, funder contact and award obligations.</p></div><button class="icon-btn" type="button" data-workspace-close aria-label="Close">×</button></div>'
     +'<p class="lifecycle-alert" role="alert" data-ws-error></p>'
-    +'<section><h3 class="ts-title">Funder portal</h3><form data-ws-action="portal"><label>Official application portal URL<input name="portal_url" type="url" required placeholder="https://…"></label><button class="btn btn-outline" type="submit">Save portal link</button></form><p class="ts-small">Open the funder portal, sign in, complete its application and submit there. The dashboard will record your confirmation afterward.</p>'+(data.portal_url?'<p><a href="'+esc(data.portal_url)+'" target="_blank" rel="noopener noreferrer">Open saved funder portal ↗</a></p>':'<p class="ts-small">No portal link saved yet.</p>')+'</section>'
+    +'<section><h3 class="ts-title">Funder portal</h3><form data-ws-action="portal"><label>Official application portal URL<input name="portal_url" type="url" required placeholder="https://…" value="'+esc(data.portal_url||"")+'"></label><button class="btn btn-outline" type="submit">Save portal link</button></form><p class="ts-small">Open the funder portal, sign in, complete its application and submit there. The dashboard will record your confirmation afterward.</p>'+(data.portal_url?'<p><a href="'+esc(data.portal_url)+'" target="_blank" rel="noopener noreferrer">Open saved funder portal ↗</a>'+(data.portal_url_source==="automatic"?' <span class="ts-small">Found automatically. Check that it is the right page before applying.</span>':'')+'</p>':'<p class="ts-small">No portal link saved yet.</p>')+'</section>'
     +'<section aria-labelledby="readiness-title"><h3 class="ts-title" id="readiness-title">Application readiness</h3><p role="status" class="ts-small">'+(readiness.ready?"All current readiness checks passed.":"Application is not ready: "+readiness.blockers.length+" item(s) need attention.")+'</p><ul class="detail-list">'+readiness.checks.map(function(check){return '<li><span aria-label="'+(check.passed?"Complete":"Incomplete")+'">'+(check.passed?"✓ ":"○ ")+esc(check.label)+'</span></li>';}).join("")+'</ul></section>'
     +'<section><h3 class="ts-title">Reusable organization profile</h3><dl class="pl-dl"><dt>Legal name</dt><dd>'+esc(organization.legal_name||'Not set')+'</dd><dt>Mission</dt><dd>'+esc(organization.mission||'Not set')+'</dd><dt>EIN</dt><dd>'+esc(organization.ein||'Not set')+'</dd></dl></section>'
     +'<section><h3 class="ts-title">Application narrative</h3><form data-ws-action="narrative"><label>Statement of need<textarea name="statement_of_need" rows="4">'+esc(latestNarrative.sections.statement_of_need||'')+'</textarea></label><label>Organization background<textarea name="organization_background" rows="3">'+esc(latestNarrative.sections.organization_background||'')+'</textarea></label><label>Program description<textarea name="program_description" rows="4">'+esc(latestNarrative.sections.program_description||'')+'</textarea></label><label>Goals and outcomes<textarea name="goals_and_outcomes" rows="3">'+esc(latestNarrative.sections.goals_and_outcomes||'')+'</textarea></label><label>Evaluation plan<textarea name="evaluation_plan" rows="3">'+esc(latestNarrative.sections.evaluation_plan||'')+'</textarea></label><label>Sustainability<textarea name="sustainability" rows="3">'+esc(latestNarrative.sections.sustainability||'')+'</textarea></label><button class="btn btn-primary" type="submit">Save narrative version</button></form><p class="ts-small">'+narratives.length+' saved version(s). Latest: '+(latestNarrative.version||'not saved')+'</p></section>'

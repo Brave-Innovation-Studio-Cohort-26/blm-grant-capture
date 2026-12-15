@@ -44,7 +44,7 @@ If an item is not applicable, record why. If evidence is unavailable, record the
 1. Confirm the release commit and target environment. Prefer staging before production.
 2. Review the change summary, CI results, migration plan, and known risks.
 3. Confirm a current recoverable backup and the separate storage-object recovery path.
-4. Apply backward-compatible database migrations using the approved migration process.
+4. Confirm pending migrations are backward-compatible. Vercel production builds apply them automatically before the new version goes live; see [Automatic database migrations](deployment.md#automatic-database-migrations).
 5. Deploy the application to the target environment.
 6. Verify health, authentication, role-specific access, core grant workflows, reporting, and any changed integration.
 7. For ingestion changes, run a controlled test and inspect run status, attachment object references, and retry behavior. Avoid sending real or sensitive message content to logs or tickets.

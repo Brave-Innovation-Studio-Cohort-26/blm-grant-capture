@@ -112,6 +112,35 @@ class GrantFinderValidationTests(unittest.TestCase):
         self.assertEqual(result["disposition"], "Verify")
         self.assertTrue(warnings)
 
+    def test_plain_text_requirements_and_conflicts_are_kept(self):
+        # The shapes the agent returned on 2026-12-14, which rejected 4 of 7 grants.
+        result, _ = validate_grant_finder_record(
+            record(
+                requirements=["501(c)(3)", "Online request", "4-week lead time"],
+                source_conflicts=["Guidelines PDF dated November 2024; no current version confirmed"],
+            ),
+            source_text="The foundation funds grants of up to $10,000.",
+        )
+        self.assertIsNotNone(result)
+        self.assertEqual(
+            [item["description"] for item in result["requirements"]],
+            ["501(c)(3)", "Online request", "4-week lead time"],
+        )
+        self.assertEqual(result["source_conflicts"][0]["field"], "unspecified")
+        self.assertIn("November 2024", result["source_conflicts"][0]["values"][0])
+
+    def test_plain_text_requirements_never_stay_ready_for_review(self):
+        result, _ = validate_grant_finder_record(record(disposition="Ready for review", requirements=["501(c)(3)"]))
+        self.assertEqual(result["disposition"], "Verify")
+        self.assertIn("requirements_evidence", result["missing_fields"])
+
+    def test_blank_requirements_are_dropped_and_bad_shapes_still_rejected(self):
+        result, _ = validate_grant_finder_record(record(requirements=["", "N/A", "Signed W9"]))
+        self.assertEqual([item["description"] for item in result["requirements"]], ["Signed W9"])
+        for bad in ([42], [{"text": "Signed W9"}]):
+            with self.subTest(bad):
+                self.assertIsNone(validate_grant_finder_record(record(requirements=bad))[0])
+
     def test_unknown_placeholders_are_normalized_to_missing_values(self):
         result, warnings = validate_grant_finder_record(
             record(

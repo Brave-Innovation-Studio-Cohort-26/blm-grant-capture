@@ -73,8 +73,12 @@ def kickoff_message(today: date) -> str:
         "- disposition is one of Ready for review, Verify, Partner or invitation needed, "
         "Monitor, Exclude. timing is one of Urgent, Main window, Rolling, Monitor, Unknown.\n"
         "- Dates are YYYY-MM-DD; amounts are plain numbers; use null for anything unknown.\n"
-        "- discovery_urls, missing_fields, source_conflicts and requirements are lists "
-        "(empty when there is nothing to report).\n"
+        "- discovery_urls and missing_fields are lists of strings (empty when there is "
+        "nothing to report).\n"
+        '- requirements is a list of objects: {"description": "...", "evidence_text": "..."}. '
+        "evidence_text is the funder's exact words for that requirement, or null.\n"
+        '- source_conflicts is a list of objects: {"field": "...", "values": ["..."], '
+        '"source_urls": ["https://..."]}, or an empty list.\n'
         "- evidence_text must be copied word for word from the funder page you read.\n"
         "- Never include usernames, passwords or any other credential in the block.\n"
         "If no opportunities qualified, return {\"opportunities\": []}."

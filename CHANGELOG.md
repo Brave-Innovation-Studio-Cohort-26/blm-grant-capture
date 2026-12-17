@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Grant Finder results that list requirements or source conflicts as plain text are now imported for review instead of rejected.
 - Grants and applications now get their application link automatically from a daily web search and from confirmed Grant Finder imports.
 - Fixed application workspace saves (portal link, documents, budget, narrative, review, submission, correspondence, obligations), which the audit log was rejecting.
 - Production builds now apply new database migrations before the new version goes live, and fail without changing anything if a migration fails.

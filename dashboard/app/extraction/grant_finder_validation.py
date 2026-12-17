@@ -61,6 +61,19 @@ def _valid_url(value: str | None) -> bool:
         return False
     return parsed.scheme in {"https", "http"} and bool(parsed.netloc)
 
+def _structured(items: Any, wrap) -> Any:
+    """Accept plain text where the contract wants an object; leave other shapes to the model."""
+    if isinstance(items, str):
+        items = [items]
+    if not isinstance(items, list):
+        return items
+    return [
+        wrap(item.strip()) if isinstance(item, str) else item
+        for item in items
+        if not (isinstance(item, str) and item.strip().casefold() in UNKNOWN_VALUES)
+    ]
+
+
 def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", as_of: date | None = None) -> tuple[dict[str, Any] | None, list[str]]:
     warnings: list[str] = []
     payload = dict(raw)
@@ -68,6 +81,14 @@ def validate_grant_finder_record(raw: dict[str, Any], *, source_text: str = "", 
         value = payload.get(field)
         if isinstance(value, str) and value.strip().casefold() in UNKNOWN_VALUES:
             payload[field] = None
+    # Plain text carries no quote, so it is kept as a requirement without evidence
+    # and the checks below send the record to human review.
+    payload["requirements"] = _structured(
+        payload.get("requirements"), lambda text: {"description": text, "evidence_text": None}
+    )
+    payload["source_conflicts"] = _structured(
+        payload.get("source_conflicts"), lambda text: {"field": "unspecified", "values": [text], "source_urls": []}
+    )
     supplied_missing = list(payload.get("missing_fields") or [])
     support_value = str(payload.get("support_type") or "").strip().casefold().replace("-", "_").replace(" ", "_")
     support_aliases = {
